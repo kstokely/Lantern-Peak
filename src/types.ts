@@ -221,6 +221,8 @@ export interface Profile {
   jimMode?: boolean;
   /** Jim Lab progress: level starts at 1 and has no upper cap. Present only when jimMode. */
   jim?: StrandProgress;
+  /** Jim's Nut-Market (shares, prices, history). Present only when jimMode, created on first visit. */
+  market?: import('./core/nutMarket').MarketState;
 }
 
 export interface SaveFile {

@@ -13,7 +13,7 @@ import { session } from './session';
 export const JIM_LINES: Record<string, string> = {
   // guide lines (normally Juniper's)
   v_welcome: 'Here, in the quiet suburbs of Michigan, we find Jim. Squirrels have raided his house and carried every last nut up Lantern Peak. He intends to get them back.',
-  v_need_chisel: 'A wall of ice bars the way. Jim will need an Ice Chisel from Marlow\'s shop.',
+  v_need_chisel: 'A wall of ice bars the way. Jim will need a shotgun from Marlow\'s shop. Subtlety has never been his style.',
   v_need_lantern: 'Far too dark to go on. A Flashlight from Marlow would show Jim where the squirrels have gone.',
   v_need_hooves: 'The ledge is simply too high. A pair of Spring Sneakers would carry Jim up there.',
   v_flurry_shy: 'A squirrel, startlingly quick. Without a Squirrel Trap from Marlow, Jim has no hope of catching it.',
@@ -22,7 +22,7 @@ export const JIM_LINES: Record<string, string> = {
   v_area: 'A hidden nook. Squirrels are notorious hoarders, and this looks very much like a stash.',
   v_camp4: 'Four lanterns. Enough to light the camp, though the thorough observer may keep looking.',
   v_star: 'Every lantern in the camp, found. A gold star, and a rare moment of triumph.',
-  v_cocoa: 'Coffee. For Jim, it is not a beverage. It is a way of life.',
+  v_cocoa: 'Jim peels back the lid on a tin of herring. He eats them straight from the tin. Brain food, he insists.',
   v_bought: 'A sensible purchase. Jim nods to Marlow and moves on.',
   v_oddjob: 'Short on nuts, Jim turns to Marlow, who always has an odd job going.',
   v_helper: 'And here, a flying squirrel glides in to help. Jim climbs aboard.',
@@ -60,6 +60,12 @@ export const JIM_LINES: Record<string, string> = {
   j_traffic: 'Jim checks his watch. If he hurries, he will be through before the rush-hour traffic. Every minute counts.',
   j_early2: 'While the rest of the world sleeps, Jim is up and about. The squirrels, alas, are early risers too.',
   j_sauce: 'Jim pauses for a splash of hot sauce. He never travels without it.',
+  // the Nut-Market (StoreScene, Jim only): no recordings yet, so these show as text
+  j_market_open: 'The Nut-Market. Jim is an avid day trader. Prices move every time he levels up, and not always kindly.',
+  j_market_up: 'The market is up. Jim allows himself a small, satisfied nod.',
+  j_market_down: 'The market is down. Jim mutters something about the squirrels manipulating prices.',
+  j_market_buy: 'Jim buys. Buy low, he tells himself. One hopes it is low.',
+  j_market_sell: 'Jim sells. Whether that was wise, only the next level will tell.',
 };
 
 /** Flavor lines told on entering a new area or after a catch (see jimFlavorLine). */
@@ -100,7 +106,11 @@ const REPLACEMENTS: [RegExp, string][] = [
   [/Grip Hooves/g, 'Grippy Slippers'],
   [/Glow Lantern/g, 'Flashlight'],
   [/Swift Scarf/g, 'Running Shoes'],
-  [/Cocoa Flask/g, 'Coffee Mug'],
+  [/Cocoa Flask/g, 'Tin of Herring'],
+  [/Ice Chisel/g, 'Shotgun'],
+  [/\bflasks\b/g, 'tins'],
+  [/\bthe sled\b/g, 'the Camaro'],
+  [/\bThe sled\b/g, 'The Camaro'],
   [/Make Flurry friends with the bell!/g, 'Catch squirrels with the Squirrel Trap!'],
   [/No Flurry heard the bell\./g, 'No squirrel went for the trap.'],
   [/No shy Flurries here right now\./g, 'No squirrels around here right now.'],

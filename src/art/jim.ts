@@ -4,7 +4,7 @@
 // acorn-print presents). Nothing here is used unless the Jim theme is on (see theme.ts).
 import {
   JUNIPER_FRAME, TEX, TEX2, TEX4, ANIM, GEM_COLOURS, PRESENT_COLOURS, FLURRY_KINDS, HERO_IDS, HeroId, SCARF_COLOURS,
-  gemKey, presentKey, flurryKey, friendKey, heroKey, heroPortraitKey, juniperKey, hatKey, HAT_COUNT,
+  gemKey, presentKey, flurryKey, friendKey, heroKey, heroPortraitKey, juniperKey, hatKey, HAT_COUNT, toolKey,
 } from './keys';
 import { INK, INK2, SNOW, WARM, BERRY, WOOD, PINE, ICE, ROCK, CREAM, PINK, VIOLET, mix, hex, rgba } from './palette';
 import {
@@ -13,6 +13,7 @@ import {
 } from './draw';
 import { JUNIPER_FRAMES } from './juniper';
 import { buildStall, buildShopBg } from './places';
+import { drawLantern } from './items';
 import { HeroPose, Ft, heroPoses, frameXf, upperXf, headXf, rotAbout, arm, openMouth, accentTail, accentTones } from './heroes';
 
 const W = JUNIPER_FRAME.w;
@@ -1384,6 +1385,193 @@ function jimHatSheets(): SheetSpec[] {
   }));
 }
 
+
+// ---------- Marlow's shelf, Jim edition: a tin of herring (cocoa's slot) and a shotgun (the ice chisel's)
+
+const TIN = '#c9ced8';
+const TIN_D = '#8b93a3';
+const TIN_L = '#eef1f6';
+
+function herringTin(): SheetSpec {
+  return single(toolKey('cocoa'), 128, 128, (ctx) => {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    groundShadow(ctx, 64, 116, 50, 7);
+    // the tin: a rounded rectangle seen from above at an angle, with a deep side
+    const side = (c: Ctx) => roundRect(c, 12, 60, 104, 50, 20);
+    inked(ctx, side, TIN_D, 4);
+    const top = (c: Ctx) => roundRect(c, 12, 46, 104, 46, 20);
+    inked(ctx, top, TIN, 4);
+    // label band on the side
+    clipped(ctx, side, () => {
+      fillPath(ctx, (c) => c.rect(10, 88, 110, 22), '#2f5fa8');
+      fillPath(ctx, (c) => c.rect(10, 88, 110, 4), '#f2c23a');
+    });
+    // fish in the open tin (lid peeled back)
+    clipped(ctx, (c) => roundRect(c, 18, 52, 92, 34, 15), () => {
+      fillPath(ctx, (c) => c.rect(14, 50, 100, 40), '#6e4a2c');
+      for (const [y, d] of [[60, 0], [70, 6], [80, -4]] as [number, number][]) {
+        const fish = (c: Ctx) => {
+          c.moveTo(22 + d, y);
+          c.quadraticCurveTo(60 + d, y - 9, 96 + d, y);
+          c.lineTo(108 + d, y - 6);
+          c.lineTo(106 + d, y + 6);
+          c.lineTo(96 + d, y + 2);
+          c.quadraticCurveTo(60 + d, y + 9, 22 + d, y);
+          c.closePath();
+        };
+        inked(ctx, fish, '#b9c4cf', 2);
+        fillPath(ctx, (c) => ellipse(c, 56 + d, y - 2, 22, 2.2), '#e9eef3');
+        fillPath(ctx, (c) => circle(c, 30 + d, y - 1, 1.8), INK);
+      }
+    });
+    // peeled lid curling up behind
+    const lid = (c: Ctx) => {
+      c.moveTo(20, 50);
+      c.bezierCurveTo(24, 16, 90, 6, 112, 24);
+      c.bezierCurveTo(100, 30, 60, 34, 34, 50);
+      c.closePath();
+    };
+    inked(ctx, lid, TIN_L, 3.5);
+    strokePath(ctx, (c) => { c.moveTo(36, 40); c.quadraticCurveTo(70, 22, 104, 24); }, rgba(TIN_D, 0.7), 2);
+    inked(ctx, (c) => ellipse(c, 108, 22, 7, 5), TIN, 2.5);
+  });
+}
+
+function shotgun(): SheetSpec {
+  return single(toolKey('iceChisel'), 128, 128, (ctx) => {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    groundShadow(ctx, 64, 118, 52, 6);
+    ctx.save();
+    ctx.translate(64, 66);
+    ctx.rotate(-0.55);
+    // wooden stock and fore-end
+    const stock = (c: Ctx) => {
+      c.moveTo(-58, 6);
+      c.lineTo(-58, -12);
+      c.quadraticCurveTo(-40, -12, -22, -6);
+      c.lineTo(-6, -6);
+      c.lineTo(-6, 8);
+      c.lineTo(-20, 8);
+      c.quadraticCurveTo(-36, 16, -58, 6);
+      c.closePath();
+    };
+    inked(ctx, stock, WOOD[2], 3.5);
+    fillPath(ctx, (c) => ellipse(c, -40, -4, 12, 2.5), rgba(CREAM, 0.4));
+    // receiver
+    inked(ctx, (c) => roundRect(c, -8, -9, 20, 17, 3), '#6f7684', 3);
+    // twin barrels
+    inked(ctx, (c) => roundRect(c, 10, -9, 54, 7, 3), '#4a505c', 3);
+    inked(ctx, (c) => roundRect(c, 10, -2, 54, 7, 3), '#5c6370', 3);
+    inked(ctx, (c) => roundRect(c, 14, 4, 26, 7, 3), WOOD[1], 2.5);
+    // trigger and guard
+    strokePath(ctx, (c) => { c.moveTo(-2, 8); c.quadraticCurveTo(2, 18, 10, 10); }, INK, 3);
+    strokePath(ctx, (c) => { c.moveTo(2, 8); c.lineTo(4, 13); }, INK, 2.5);
+    // muzzle flash
+    fillPath(ctx, (c) => poly(c, [64, -4, 78, -14, 74, -3, 88, 0, 74, 4, 78, 13]), '#ffd84a');
+    fillPath(ctx, (c) => poly(c, [64, -2, 72, -6, 70, 0, 72, 5]), '#ff8a1f');
+    ctx.restore();
+    // ice chips flying off (it blasts ice walls)
+    for (const [x, y, sz, a] of [[112, 14, 6, 0.3], [120, 30, 4, -0.5], [104, 6, 4, 1]] as [number, number, number, number][]) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a);
+      inked(ctx, (c) => poly(c, [-sz, sz * 0.4, -sz * 0.2, -sz, sz, -sz * 0.2, sz * 0.4, sz]), ICE[2], 2);
+      ctx.restore();
+    }
+  });
+}
+
+// ---------- the camp sled, Jim edition: a blue 2010 Camaro (320x220, empty / loaded with lit lanterns)
+
+const CAM = '#1e78d6';
+const CAM_D = '#0f4f9c';
+const CAM_L = '#5fb0ff';
+
+function camaroSheet(): SheetSpec {
+  return makeSheet(TEX.sled, 320, 220, 2, (ctx, i) => {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    const loaded = i === 1;
+    groundShadow(ctx, 160, 210, 146, 9);
+    if (loaded) softGlow(ctx, 160, 80, 150, WARM[3], 0.3);
+    // lanterns strapped to a roof rack (drawn first so the roof overlaps their bases)
+    if (loaded) {
+      strokePath(ctx, (c) => { c.moveTo(118, 82); c.lineTo(216, 82); }, INK, 6);
+      for (const [x, y, s] of [[132, 60, 0.42], [166, 56, 0.48], [200, 60, 0.42]] as [number, number, number][]) drawLantern(ctx, x, y, s, true, 3);
+    }
+    // body: long hood to the right, short deck to the left, low roof
+    const body = (c: Ctx) => {
+      c.moveTo(18, 150);
+      c.quadraticCurveTo(14, 118, 34, 112);
+      c.lineTo(96, 104);
+      c.quadraticCurveTo(122, 76, 160, 74);
+      c.quadraticCurveTo(196, 74, 222, 104);
+      c.lineTo(286, 116);
+      c.quadraticCurveTo(306, 120, 306, 144);
+      c.quadraticCurveTo(306, 172, 290, 178);
+      c.lineTo(30, 178);
+      c.quadraticCurveTo(16, 172, 18, 150);
+      c.closePath();
+    };
+    inked(ctx, body, CAM, 4.5);
+    clipped(ctx, body, () => {
+      fillPath(ctx, (c) => c.rect(0, 150, 320, 40), CAM_D);
+      fillPath(ctx, (c) => c.rect(0, 120, 320, 6), rgba(CAM_L, 0.7));
+      // twin white racing stripes along the top line (hood, roof and deck)
+      const stripe = (c: Ctx) => {
+        c.moveTo(20, 115);
+        c.lineTo(96, 107);
+        c.quadraticCurveTo(122, 79, 160, 77);
+        c.quadraticCurveTo(196, 77, 222, 107);
+        c.lineTo(300, 121);
+      };
+      strokePath(ctx, stripe, '#f4f6fa', 13);
+      strokePath(ctx, stripe, CAM, 2.5);
+      // side scoop
+      fillPath(ctx, (c) => poly(c, [230, 132, 252, 130, 248, 142]), CAM_D);
+    });
+    // windows
+    const glass = (c: Ctx) => {
+      c.moveTo(108, 106);
+      c.quadraticCurveTo(128, 84, 158, 83);
+      c.quadraticCurveTo(190, 83, 210, 106);
+      c.closePath();
+    };
+    inked(ctx, glass, loaded ? '#5a4a3a' : '#1f2a3d', 3.5);
+    clipped(ctx, glass, () => {
+      if (loaded) softGlow(ctx, 160, 98, 40, WARM[3], 0.8);
+      fillPath(ctx, (c) => poly(c, [126, 106, 150, 86, 160, 86, 136, 106]), rgba(CREAM, 0.25));
+      strokePath(ctx, (c) => { c.moveTo(168, 84); c.lineTo(168, 106); }, INK, 3);
+    });
+    // door seam, mirror, handle
+    strokePath(ctx, (c) => { c.moveTo(106, 110); c.lineTo(110, 168); c.moveTo(208, 108); c.lineTo(204, 168); }, rgba(INK, 0.5), 2.5);
+    inked(ctx, (c) => ellipse(c, 218, 106, 7, 4), CAM_D, 2.5);
+    fillPath(ctx, (c) => roundRect(c, 176, 122, 14, 4, 2), rgba(INK, 0.5));
+    // headlight (right, with the halo ring) and taillight (left)
+    inked(ctx, (c) => ellipse(c, 296, 126, 9, 7), '#e9eef6', 3);
+    strokePath(ctx, (c) => ellipse(c, 296, 126, 5, 3.5), '#9fd4ff', 2);
+    inked(ctx, (c) => roundRect(c, 16, 120, 10, 12, 3), '#d8352a', 3);
+    // little SS badge on the fender
+    fillPath(ctx, (c) => roundRect(c, 250, 148, 16, 8, 2), '#d8352a');
+    // wheels with silver five-spoke rims
+    for (const wx of [78, 246]) {
+      inked(ctx, (c) => circle(c, wx, 178, 28), '#22252b', 4);
+      inked(ctx, (c) => circle(c, wx, 178, 17), '#c3c9d3', 3);
+      strokePath(ctx, (c) => {
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * TAU - Math.PI / 2;
+          c.moveTo(wx + Math.cos(a) * 4, 178 + Math.sin(a) * 4);
+          c.lineTo(wx + Math.cos(a) * 16, 178 + Math.sin(a) * 16);
+        }
+      }, '#8b93a3', 3.5);
+      fillPath(ctx, (c) => circle(c, wx, 178, 4), '#6f7684');
+      fillPath(ctx, (c) => circle(c, wx + 6, 170, 2), '#d8352a');
+    }
+  });
+}
+
 // ================================================================ the themed set
 
 let themedCache: SheetSpec[] | null = null;
@@ -1401,7 +1589,7 @@ export function buildJimThemeSheets(): SheetSpec[] {
   out.push(single(heroPortraitKey('juniper'), PORTRAIT, PORTRAIT, drawJimPortrait));
   for (const h of HERO_IDS) if (h !== 'juniper') out.push(squirrelPortrait(h));
   out.push(friendSheet('pip'), friendSheet('marlow'), friendSheet('odette'), blusterSheet());
-  out.push(...nutSheets(), looseAcornSheet(), nutIcon(), nutSack(), ...jimPresentSheets(), jimStall(), jimShopBg(), helperGliderSheet(), ...jimHatSheets());
+  out.push(...nutSheets(), looseAcornSheet(), nutIcon(), nutSack(), ...jimPresentSheets(), jimStall(), jimShopBg(), helperGliderSheet(), ...jimHatSheets(), herringTin(), shotgun(), camaroSheet());
   for (let k = 0; k < FLURRY_KINDS; k++) out.push(makeSheet(flurryKey(k), 96, 96, 4, (ctx, i) => drawJimFlurry(ctx, k, i)));
   themedCache = out;
   return out;
@@ -1416,6 +1604,7 @@ export function jimThemedKeys(): string[] {
     ...Array.from({ length: GEM_COLOURS }, (_, g) => gemKey(g)),
     TEX2.looseGem, TEX.iconGem, TEX2.purse, TEX2.stall, TEX2.shopBg, TEX4.helperCloud,
     ...Array.from({ length: HAT_COUNT }, (_, i) => hatKey(i)),
+    toolKey('cocoa'), toolKey('iceChisel'), TEX.sled,
     ...Array.from({ length: PRESENT_COLOURS }, (_, p) => presentKey(p)),
     ...Array.from({ length: FLURRY_KINDS }, (_, k) => flurryKey(k)),
   ];

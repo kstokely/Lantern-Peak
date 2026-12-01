@@ -13,7 +13,8 @@ import { hintLeaks } from '../src/math/dad';
 import { createProfile, parseSave, save } from '../src/core/save';
 import { oddJobGame, session } from '../src/core/session';
 import { HAT_ITEMS, JIM_HAT_ITEMS, JIM_STORE_ITEMS, STORE_ITEMS, hatItemsFor, storeItemsFor } from '../src/core/store';
-import { JIM_FLAVOR, JIM_LINES, JIM_VOICED, jimFlavorLine } from '../src/core/jimText';
+import { JIM_FLAVOR, JIM_LINES, JIM_VOICED, jimFlavorLine, themeText } from '../src/core/jimText';
+import { MARKET_HISTORY, NUT_STOCKS, cleanMarket, newMarket, stepPrice, tickMarket } from '../src/core/nutMarket';
 
 const hasGpp = (() => {
   try {
@@ -219,5 +220,105 @@ describe('Jim mode narration and cosmetics', () => {
       expect(h.name).not.toBe(HAT_ITEMS[i].name);
     });
     expect(JIM_HAT_ITEMS.some((h) => /sauce/i.test(h.name))).toBe(true);
+  });
+});
+
+describe('Jim mode trading post and Nut-Market', () => {
+  it('Jim shop: a tin of herring and a shotgun, the Camaro in the hints; normal names unchanged', () => {
+    const jim = (id: string) => JIM_STORE_ITEMS.find((s) => s.id === id)!;
+    const kid = (id: string) => STORE_ITEMS.find((s) => s.id === id)!;
+    expect(jim('cocoa').name).toBe('Tin of Herring');
+    expect(jim('iceChisel').name).toBe('Shotgun');
+    expect(jim('iceChisel').price).toBe(kid('iceChisel').price);
+    expect(kid('cocoa').name).toBe('Cocoa Flask');
+    expect(kid('iceChisel').name).toBe('Ice Chisel');
+    expect(themeText("Let's take the lanterns to the sled!", true)).toBe("Let's take the lanterns to the Camaro!");
+    expect(themeText("Let's take the lanterns to the sled!", false)).toBe("Let's take the lanterns to the sled!");
+    expect(themeText('You can carry 3 flasks. Use one first!', true)).toBe('You can carry 3 tins. Use one first!');
+    expect(JIM_LINES.v_cocoa).toMatch(/herring/i);
+    expect(JIM_LINES.v_need_chisel).toMatch(/shotgun/i);
+  });
+
+  it('market moves are deterministic per seed and day, stay whole and positive, keep a short history', () => {
+    const a = newMarket();
+    const b = newMarket();
+    for (let d = 0; d < 40; d++) {
+      tickMarket(a, 'jim-1');
+      tickMarket(b, 'jim-1');
+    }
+    expect(a).toEqual(b);
+    expect(a.day).toBe(40);
+    const c = newMarket();
+    for (let d = 0; d < 40; d++) tickMarket(c, 'jim-2');
+    expect(c.prices).not.toEqual(a.prices);
+    for (const m of [a, c]) {
+      m.prices.forEach((p, i) => {
+        expect(Number.isInteger(p) && p >= 1).toBe(true);
+        expect(m.history[i].length).toBe(MARKET_HISTORY);
+        expect(m.history[i][MARKET_HISTORY - 1]).toBe(p);
+      });
+    }
+    // both directions happen: some steps go up and some go down
+    const moves = a.history.flatMap((h) => h.slice(1).map((v, k) => Math.sign(v - h[k])));
+    expect(moves).toContain(1);
+    expect(moves).toContain(-1);
+    // a crashed stock recovers instead of sticking at 1
+    expect(stepPrice(1, NUT_STOCKS[0], 0.5)).toBeGreaterThanOrEqual(1);
+    expect(stepPrice(2, NUT_STOCKS[3], 1)).toBeGreaterThan(2);
+  });
+
+  it('session: buy and sell shares with nuts; each Jim level-up is a trading day; kids have no market', () => {
+    save.profiles = [];
+    const kid = createProfile('Ava', 2, 0)!;
+    const jim = createProfile('Jim', 4, 1, { jimMode: true })!;
+    session.select(kid.id);
+    expect(session.market).toBeNull();
+    expect(session.marketBuy(0)).toBe('none');
+    expect(session.p.market).toBeUndefined();
+    session.select(jim.id);
+    const m = session.market!;
+    expect(m.day).toBe(0);
+    session.p.purse = 0;
+    expect(session.marketBuy(0)).toBe('poor');
+    session.p.purse = 100;
+    const price = m.prices[0];
+    expect(session.marketBuy(0)).toBe('ok');
+    expect(session.marketBuy(0)).toBe('ok');
+    expect(session.purse).toBe(100 - 2 * price);
+    expect(m.shares[0]).toBe(2);
+    expect(m.cost[0]).toBe(2 * price);
+    expect(session.marketSell(1)).toBe('none');
+    for (let i = 0; i < 3; i++) session.recordJimAnswer(true);
+    expect(session.p.jim?.level).toBe(2);
+    expect(m.day).toBe(1);
+    const before = session.purse;
+    expect(session.marketSell(0)).toBe('ok');
+    expect(session.purse).toBe(before + m.prices[0]);
+    expect(m.shares[0]).toBe(1);
+    expect(m.cost[0]).toBe(price);
+    save.profiles = [];
+  });
+
+  it('save: the market is sanitised and only kept on Jim profiles', () => {
+    const raw = JSON.stringify({
+      version: 2,
+      profiles: [
+        { id: 'a', name: 'Jim', grade: 4, jimMode: true, market: { day: 3, prices: [5, -2, 'x', 1e9], shares: [1, 500, 0, 2], cost: [9, 9, 9, 9], history: [[4, 5], 'bad', [], [1, 2, 3]] } },
+        { id: 'b', name: 'Kid', grade: 2, market: { day: 3, prices: [1, 1, 1, 1], shares: [9, 9, 9, 9], cost: [0, 0, 0, 0], history: [[], [], [], []] } },
+        { id: 'c', name: 'Jim2', grade: 4, jimMode: true, market: 'junk' },
+      ],
+    });
+    const s = parseSave(raw);
+    const m = s.profiles[0].market!;
+    expect(m.day).toBe(3);
+    expect(m.prices[0]).toBe(5);
+    expect(m.prices[1]).toBe(1);
+    expect(m.prices[2]).toBe(NUT_STOCKS[2].base);
+    expect(m.prices[3]).toBeLessThanOrEqual(9999);
+    expect(m.shares[1]).toBe(99);
+    expect(m.cost[2]).toBe(0);
+    m.history.forEach((h, i) => expect(h[h.length - 1]).toBe(m.prices[i]));
+    expect(s.profiles[1].market).toBeUndefined();
+    expect(s.profiles[2].market).toEqual(cleanMarket(undefined));
   });
 });

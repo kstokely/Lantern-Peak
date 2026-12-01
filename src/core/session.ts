@@ -17,6 +17,7 @@ import type { ToolId } from '../art/keys';
 import { heroUnlocked, unlockedHeroes } from './heroes';
 import { effectiveDadLevel, effectiveLevel, recordDadResult, recordResult } from '../math/adaptive';
 import { getProfile, MAX_PURSE, persist, save } from './save';
+import { MAX_SHARES, MarketState, newMarket, tickMarket } from './nutMarket';
 import { HAT_ITEMS, StoreItem, campLit, storeItem, storeItemsFor } from './store';
 
 /** Gems earned per thing (design.md "Gems are money"). */
@@ -163,8 +164,54 @@ class Session {
       p.stats.firstTry++;
       p.purse = Math.min(MAX_PURSE, p.purse + EARN.round);
     }
+    // Jim is a day trader: the Nut-Market takes one random step on every level-up
+    if (change === 1) this.marketTick();
     this.changed();
     return change;
+  }
+
+  // ---------- Nut-Market (Jim mode only) ----------
+
+  /** Jim's market (created on first use); null on every other profile. */
+  get market(): MarketState | null {
+    const p = this.profile;
+    if (!p || !this.jimMode) return null;
+    if (!p.market) p.market = newMarket();
+    return p.market;
+  }
+
+  /** One trading day: every price moves (deterministic per profile and day). */
+  marketTick(): MarketState | null {
+    const m = this.market;
+    if (!m) return null;
+    tickMarket(m, this.profile!.id);
+    this.changed();
+    return m;
+  }
+
+  /** Buy one share of stock i at today's price. */
+  marketBuy(i: number): 'ok' | 'poor' | 'max' | 'none' {
+    const m = this.market;
+    if (!m || !(i >= 0 && i < m.prices.length)) return 'none';
+    if (m.shares[i] >= MAX_SHARES) return 'max';
+    const price = m.prices[i];
+    if (!this.spend(price)) return 'poor';
+    m.shares[i]++;
+    m.cost[i] += price;
+    this.changed();
+    return 'ok';
+  }
+
+  /** Sell one share of stock i at today's price; the nuts go back in the purse. */
+  marketSell(i: number): 'ok' | 'none' {
+    const m = this.market;
+    if (!m || !(i >= 0 && i < m.prices.length) || m.shares[i] <= 0) return 'none';
+    m.cost[i] -= Math.round(m.cost[i] / m.shares[i]);
+    m.shares[i]--;
+    if (m.shares[i] === 0) m.cost[i] = 0;
+    this.earn(m.prices[i]);
+    this.changed();
+    return 'ok';
   }
 
   strandLevel(strand: Strand): number {

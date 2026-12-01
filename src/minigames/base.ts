@@ -262,6 +262,15 @@ export abstract class MiniGameScene extends Phaser.Scene implements DebugMiniGam
     this.tweens.add({ targets: t, scale: 1, duration: 260, ease: 'Back.easeOut' });
     this.tweens.add({ targets: t, alpha: 0, y: 130, delay: 1600, duration: 500, onComplete: () => t.destroy() });
     starBurst(this, 1042, 92, 0xffc93c, 40, 12);
+    // Jim mode: each level-up is a trading day on the Nut-Market
+    const m = session.jimMode ? session.market : null;
+    if (m) {
+      const ups = m.history.filter((h) => h.length > 1 && h[h.length - 1] > h[h.length - 2]).length;
+      const msg = `Nut-Market: ${ups} of ${m.history.length} up`;
+      const mt = addText(this, this.wideBadge ? 1007 : 1042, 196, msg, 28, { color: ups * 2 >= m.history.length ? '#a8f0b4' : '#ffb4a8' }).setDepth(40).setAlpha(0);
+      this.tweens.add({ targets: mt, alpha: 1, duration: 260 });
+      this.tweens.add({ targets: mt, alpha: 0, delay: 2200, duration: 500, onComplete: () => mt.destroy() });
+    }
   }
 
   private showBubble(text: string, strong = false) {
