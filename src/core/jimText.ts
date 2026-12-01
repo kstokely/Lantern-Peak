@@ -66,6 +66,10 @@ export const JIM_LINES: Record<string, string> = {
   j_market_down: 'The market is down. Jim mutters something about the squirrels manipulating prices.',
   j_market_buy: 'Jim buys. Buy low, he tells himself. One hopes it is low.',
   j_market_sell: 'Jim sells. Whether that was wise, only the next level will tell.',
+  j_news: 'Breaking news on the Nut-Market. Jim leans in a little closer to the screen.',
+  j_fed: 'The Federal Nut Reserve has spoken. Jim reads every word of the report. Twice.',
+  j_bonds: 'Jim buys a nut bond. Safe, steady, and frankly a little dull. Much like a tin of herring.',
+  j_barnaby: 'Barnaby Baldwin, the bald squirrel in a suit. Jim does not trust him. Jim listens anyway.',
 };
 
 /** Flavor lines told on entering a new area or after a catch (see jimFlavorLine). */

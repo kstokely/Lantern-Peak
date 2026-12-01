@@ -9,6 +9,7 @@ import { WorldScene } from './scenes/WorldScene';
 import { HudScene } from './scenes/HudScene';
 import { FinaleScene } from './scenes/FinaleScene';
 import { StoreScene } from './scenes/StoreScene';
+import { ExchangeScene } from './scenes/ExchangeScene';
 import { LodgeScene } from './scenes/LodgeScene';
 import { WardrobeScene } from './scenes/WardrobeScene';
 import { HERO_IDS, HeroId } from './art/keys';
@@ -40,7 +41,7 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: 'arcade', arcade: { gravity: { x: 0, y: 0 }, debug: false } },
   input: { activePointers: 4 },
-  scene: [BootScene, TitleScene, ProfilesScene, MapScene, WorldScene, HudScene, FinaleScene, StoreScene, LodgeScene, WardrobeScene, ...MINI_GAME_SCENES],
+  scene: [BootScene, TitleScene, ProfilesScene, MapScene, WorldScene, HudScene, FinaleScene, StoreScene, ExchangeScene, LodgeScene, WardrobeScene, ...MINI_GAME_SCENES],
 });
 
 // Audio must start on the first user gesture.

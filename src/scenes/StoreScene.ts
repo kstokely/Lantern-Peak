@@ -13,8 +13,8 @@ import { audio } from '../core/audio';
 import { LINES, LineId } from '../core/lines';
 import { hatItemsFor, storeItemsFor } from '../core/store';
 import { JIM_LINES } from '../core/jimText';
-import { NUT_STOCKS, STOCKS_PER_PAGE, lastChange, portfolioCost, portfolioValue } from '../core/nutMarket';
-import { JIM_STOCK_ICONS } from '../art/jim';
+import { MARKET_HISTORY, NUT_ASSETS, NUT_STOCKS, STOCKS_PER_PAGE, isFund, lastChange, outlookLabel } from '../core/nutMarket';
+import { ExchangeView, assetIcon } from './ExchangeScene';
 import { addPanel, addText, confetti, makeButton, makeIconButton, makeMuteButton, textStyle, wobble } from '../core/ui';
 import { makeBubble } from '../minigames/widgets';
 
@@ -204,28 +204,28 @@ export class StoreScene extends Phaser.Scene {
     if (!m) return [];
     const out: Phaser.GameObjects.Container[] = [];
     const head = this.add.container(0, 0);
-    const value = portfolioValue(m);
-    const gain = value - portfolioCost(m);
-    head.add(this.add.text(80, 168, `Day ${m.day} · moves when Jim levels up`, textStyle(28)).setOrigin(0, 0.5));
-    const pages = Math.ceil(NUT_STOCKS.length / STOCKS_PER_PAGE);
-    const pg = makeButton(this, 652, 166, 196, 60, `Page ${this.marketPage + 1}/${pages} ▶`, () => {
+    const hd = this.add.text(76, 152, `Day ${m.day} · Nut Rate ${m.rate.toFixed(2)}%`, textStyle(24)).setOrigin(0, 0.5);
+    const ol = this.add.text(76, 182, `Outlook: ${outlookLabel(m.outlook)} · tap a name`, textStyle(20, { color: '#fff1a8' })).setOrigin(0, 0.5);
+    if (hd.width > 330) hd.setScale(330 / hd.width);
+    if (ol.width > 330) ol.setScale(330 / ol.width);
+    head.add([hd, ol]);
+    const pages = Math.ceil(NUT_ASSETS.length / STOCKS_PER_PAGE);
+    const pg = makeButton(this, 506, 166, 172, 60, `Page ${this.marketPage + 1}/${pages} ▶`, () => {
       this.marketPage = (this.marketPage + 1) % pages;
       audio.sfx('click');
       this.showTab(3);
-    }, 26, 0xb8a0d8);
+    }, 24, 0xb8a0d8);
     head.add(pg.root);
-    const pv = this.add
-      .text(1200, 168, `Shares: ${value} nuts${value > 0 ? ` (${gain >= 0 ? '+' : ''}${gain})` : ''}`, textStyle(30, { color: gain > 0 ? '#a8f0b4' : gain < 0 ? '#ffb4a8' : '#fff1a8' }))
-      .setOrigin(1, 0.5);
-    head.add(pv);
+    const navs: [ExchangeView, string, number][] = [['portfolio', 'Portfolio', 170], ['fed', 'Fed & Bonds', 196], ['news', 'News', 130]];
+    let nx = 600;
+    for (const [v, label, w] of navs) {
+      const b = makeButton(this, nx + w / 2, 166, w, 60, label, () => this.openExchange(v), 24, v === 'news' && m.news.some((n) => m.day - n.day <= 1) ? 0xff8a7a : 0xffc93c);
+      head.add(b.root);
+      nx += w + 10;
+    }
     out.push(head);
-    // logos: the herring tin, the live trap and a hot sauce bottle reuse shop art; the rest are drawn for the market
-    const icons: [string, number][] = [
-      [toolKey('cocoa'), 0], [JIM_STOCK_ICONS, 0], [JIM_STOCK_ICONS, 1], [JIM_STOCK_ICONS, 2],
-      [JIM_STOCK_ICONS, 3], [toolKey(session.flurryTool), 0], [JIM_STOCK_ICONS, 4], [hatKey(2), 0],
-    ];
     const first = this.marketPage * STOCKS_PER_PAGE;
-    NUT_STOCKS.slice(first, first + STOCKS_PER_PAGE).forEach((st, r) => {
+    NUT_ASSETS.slice(first, first + STOCKS_PER_PAGE).forEach((st, r) => {
       const i = first + r;
       const y = 252 + r * 122;
       const c = this.add.container(0, 0);
@@ -234,8 +234,11 @@ export class StoreScene extends Phaser.Scene {
       g.fillStyle(0xfff8ea, 1).fillRoundedRect(70, y - 56, 1140, 112, 24);
       g.lineStyle(5, 0x1d1a3a, 1).strokeRoundedRect(70, y - 56, 1140, 112, 24);
       c.add(g);
-      c.add(this.add.image(128, y, icons[i][0], icons[i][1]).setDisplaySize(84, 84));
-      c.add(this.add.text(186, y - 22, st.ticker, textStyle(38, { color: INK, stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0, 0.5));
+      const [ik, ifr] = assetIcon(i);
+      c.add(this.add.image(128, y, ik, ifr).setDisplaySize(84, 84));
+      const tk = this.add.text(186, y - 22, `${st.ticker} ›`, textStyle(38, { color: INK, stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0, 0.5);
+      c.add(tk);
+      if (isFund(i)) c.add(this.add.text(186 + tk.width + 10, y - 20, st.kind.toUpperCase(), textStyle(20, { color: '#8e5ad8', stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0, 0.5));
       const nm = this.add.text(186, y + 24, st.name, textStyle(26, { color: '#4a4368', stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0, 0.5);
       if (nm.width > 300) nm.setScale(300 / nm.width);
       c.add(nm);
@@ -248,11 +251,11 @@ export class StoreScene extends Phaser.Scene {
       const down = '#d8352a';
       c.add(
         this.add
-          .text(500, y + 26, m.day === 0 ? 'new listing' : `${pct > 0 ? '▲ +' : pct < 0 ? '▼ ' : ''}${pct}%`, textStyle(28, { color: pct > 0 ? up : pct < 0 ? down : '#6d6690', stroke: '#fff8ea', strokeThickness: 2 }))
+          .text(500, y + 26, m.history[i].length < 2 ? 'new listing' : `${pct > 0 ? '▲ +' : pct < 0 ? '▼ ' : ''}${pct}%`, textStyle(28, { color: pct > 0 ? up : pct < 0 ? down : '#6d6690', stroke: '#fff8ea', strokeThickness: 2 }))
           .setOrigin(0, 0.5),
       );
       // sparkline of the last few trading days
-      const h = m.history[i];
+      const h = m.history[i].slice(-MARKET_HISTORY);
       const lo = Math.min(...h);
       const hi = Math.max(...h);
       const sx = 660;
@@ -285,10 +288,33 @@ export class StoreScene extends Phaser.Scene {
       const buy = makeButton(this, 1028, y - 2, 104, 84, 'Buy', () => this.marketTrade(i, 'buy'), 30, 0x8fd18a);
       const sell = makeButton(this, 1142, y - 2, 104, 84, 'Sell', () => this.marketTrade(i, 'sell'), 30, own > 0 ? 0xffc93c : 0xb8a0d8);
       c.add([buy.root, sell.root]);
+      // tap the logo, name or chart for the listing's full page
+      const info = this.add.zone(450, y, 760, 112).setInteractive({ useHandCursor: true });
+      info.on('pointerup', () => this.openExchange('detail', i));
+      c.addAt(info, 1);
       c.setData('spec', st.ticker);
       out.push(c);
     });
     return out;
+  }
+
+  /** Opens a Nut Exchange page over the paused shop; Back comes home to the Nut-Market tab. */
+  openExchange(view: ExchangeView, asset = 0): string {
+    if (this.dialog || this.jobRunning || this.closing) return 'busy';
+    audio.sfx('click');
+    this.bubble?.destroy();
+    this.bubble = null;
+    this.scene.pause();
+    this.scene.launch('Exchange', {
+      view,
+      asset,
+      onClose: () => {
+        this.scene.resume();
+        this.showTab(3);
+      },
+    });
+    this.scene.bringToTop('Exchange');
+    return view;
   }
 
   /** A Nut-Market button: buy or sell one share at today's price. */
@@ -296,7 +322,7 @@ export class StoreScene extends Phaser.Scene {
     if (this.dialog || this.jobRunning) return 'busy';
     const m = session.market;
     if (!m) return 'none';
-    const st = NUT_STOCKS[i];
+    const st = NUT_ASSETS[i];
     const r = kind === 'buy' ? session.marketBuy(i) : session.marketSell(i);
     if (r === 'ok') {
       audio.sfx(kind === 'buy' ? 'buy' : 'loose_gem');

@@ -14,7 +14,10 @@ import { createProfile, parseSave, save } from '../src/core/save';
 import { oddJobGame, session } from '../src/core/session';
 import { HAT_ITEMS, JIM_HAT_ITEMS, JIM_STORE_ITEMS, STORE_ITEMS, hatItemsFor, storeItemsFor } from '../src/core/store';
 import { JIM_FLAVOR, JIM_LINES, JIM_VOICED, jimFlavorLine, themeText } from '../src/core/jimText';
-import { MARKET_HISTORY, MARKET_TICK_MS, NUT_STOCKS, cleanMarket, newMarket, stepPrice, tickMarket, tickerItems, tickerLabel } from '../src/core/nutMarket';
+import {
+  ASSET_COUNT, BOND_FACE, BOND_TYPES, EARNINGS_EVERY, HISTORY_KEEP, INDEX_FUND, MARKET_TICK_MS, MAX_RATE, MIN_RATE, NEWS_STORIES, NUT_ASSETS, NUT_FUNDS, NUT_STOCKS,
+  analystView, assetStats, cleanMarket, fedMeeting, fundPrice, newMarket, portfolioBreakdown, stepPrice, storyTargets, tickMarket, tickerItems, tickerLabel,
+} from '../src/core/nutMarket';
 
 const hasGpp = (() => {
   try {
@@ -239,7 +242,7 @@ describe('Jim mode trading post and Nut-Market', () => {
     expect(JIM_LINES.v_need_chisel).toMatch(/shotgun/i);
   });
 
-  it('market moves are deterministic per seed and day, stay whole and positive, keep a short history', () => {
+  it('market moves are deterministic per seed and day, stay whole and positive, keep the full history', () => {
     const a = newMarket();
     const b = newMarket();
     for (let d = 0; d < 40; d++) {
@@ -254,8 +257,8 @@ describe('Jim mode trading post and Nut-Market', () => {
     for (const m of [a, c]) {
       m.prices.forEach((p, i) => {
         expect(Number.isInteger(p) && p >= 1).toBe(true);
-        expect(m.history[i].length).toBe(MARKET_HISTORY);
-        expect(m.history[i][MARKET_HISTORY - 1]).toBe(p);
+        expect(m.history[i].length).toBe(41);
+        expect(m.history[i][40]).toBe(p);
       });
     }
     // both directions happen: some steps go up and some go down
@@ -327,7 +330,7 @@ describe('Jim mode trading post and Nut-Market', () => {
 
   it('ticker tape: one entry per stock, arrows and whole percentages', () => {
     const m = newMarket();
-    expect(tickerItems(m).map((t) => t.ticker)).toEqual(NUT_STOCKS.map((s) => s.ticker));
+    expect(tickerItems(m).map((t) => t.ticker)).toEqual(NUT_ASSETS.map((s) => s.ticker));
     expect(tickerLabel({ ticker: 'TINS', price: 27, change: 0.08 })).toBe('TINS 27 \u25b28%');
     expect(tickerLabel({ ticker: 'BGL', price: 9, change: -0.254 })).toBe('BGL 9 \u25bc25%');
     expect(tickerLabel({ ticker: 'SOUP', price: 15, change: 0 })).toBe('SOUP 15 \u2013');
@@ -359,11 +362,114 @@ describe('Jim mode trading post and Nut-Market', () => {
     m.history.forEach((h, i) => expect(h[h.length - 1]).toBe(m.prices[i]));
     expect(s.profiles[1].market).toBeUndefined();
     expect(s.profiles[2].market).toEqual(cleanMarket(undefined));
+    // an old eight-stock save gains the new listings and funds, with fund prices worked out from the stocks
+    expect(m.prices.length).toBe(ASSET_COUNT);
+    expect(m.shares.slice(8)).toEqual(new Array(ASSET_COUNT - 8).fill(0));
+    expect(m.prices[INDEX_FUND]).toBe(fundPrice(NUT_FUNDS[0], m.prices, 3));
   });
 
-  it("Keith's eight Nut-Market stocks: unique tickers, sane prices", () => {
-    expect(NUT_STOCKS.map((s) => s.ticker)).toEqual(['TINS', 'SOUP', 'BGL', 'NYQP', 'SNAP', 'LIVE', 'SQHC', 'HOTS']);
-    expect(new Set(NUT_STOCKS.map((s) => s.ticker)).size).toBe(8);
+  it("Keith's eight Nut-Market stocks come first, then the new listings and the funds: unique tickers, sane prices", () => {
+    expect(NUT_STOCKS.slice(0, 8).map((s) => s.ticker)).toEqual(['TINS', 'SOUP', 'BGL', 'NYQP', 'SNAP', 'LIVE', 'SQHC', 'HOTS']);
+    expect(NUT_STOCKS.length).toBe(15);
+    expect(NUT_FUNDS.map((f) => f.kind)).toContain('Index');
+    expect(NUT_FUNDS.filter((f) => f.kind === 'Mutual').length).toBeGreaterThanOrEqual(2);
+    expect(new Set(NUT_ASSETS.map((s) => s.ticker)).size).toBe(ASSET_COUNT);
     for (const st of NUT_STOCKS) expect(st.base).toBeGreaterThan(0);
+    for (const f of NUT_FUNDS) for (const t of f.holdings) expect(NUT_STOCKS.some((s) => s.ticker === t)).toBe(true);
+    for (const n of NEWS_STORIES) expect(storyTargets(n).length).toBeGreaterThan(0);
+    expect(NEWS_STORIES.some((n) => n.shock > 0) && NEWS_STORIES.some((n) => n.shock < 0)).toBe(true);
+  });
+
+  it('funds follow their holdings; earnings, news and the Fed show up over a long run', () => {
+    const m = newMarket();
+    let news = 0;
+    let earnings = 0;
+    for (let d = 0; d < 300; d++) {
+      const ev = tickMarket(m, 'jim-long', { fed: d % 10 === 9 });
+      news += ev.news.length;
+      earnings += ev.earnings.length;
+      NUT_FUNDS.forEach((f, k) => expect(m.prices[NUT_STOCKS.length + k]).toBe(fundPrice(f, m.prices, m.day)));
+    }
+    expect(m.history[0].length).toBe(HISTORY_KEEP);
+    expect(news).toBeGreaterThan(20);
+    // every stock reports once every EARNINGS_EVERY days
+    expect(Math.abs(earnings - (300 * NUT_STOCKS.length) / EARNINGS_EVERY)).toBeLessThanOrEqual(NUT_STOCKS.length);
+    m.earnings.forEach((r) => r.forEach((e) => expect(e.eps).toBeGreaterThan(0)));
+    expect(m.fed.length).toBeGreaterThan(0);
+    expect(m.rate).toBeGreaterThanOrEqual(MIN_RATE);
+    expect(m.rate).toBeLessThanOrEqual(MAX_RATE);
+    expect(m.outlook).toBeGreaterThanOrEqual(-1);
+    expect(m.outlook).toBeLessThanOrEqual(1);
+    // stats and Barnaby's view exist for every listing
+    for (let i = 0; i < ASSET_COUNT; i++) {
+      const st = assetStats(m, i);
+      expect(st.high).toBeGreaterThanOrEqual(st.price);
+      expect(st.low).toBeLessThanOrEqual(st.price);
+      const v = analystView(m, i);
+      expect(['Strong Buy', 'Buy', 'Hold', 'Sell', 'Strong Sell']).toContain(v.rating);
+      expect(v.target).toBeGreaterThan(0);
+      expect(v.lines.length).toBeGreaterThanOrEqual(2);
+      expect(analystView(m, i)).toEqual(v);
+    }
+  });
+
+  it('the Federal Nut Reserve hikes into a hot market and cuts into a slump', () => {
+    const hot = newMarket();
+    hot.history[INDEX_FUND] = [50, 50, 50, 50, 50, 50, 50, 50, 50, 100];
+    hot.prices[INDEX_FUND] = 100;
+    const cold = newMarket();
+    cold.history[INDEX_FUND] = [100, 100, 100, 100, 100, 100, 100, 100, 100, 50];
+    cold.prices[INDEX_FUND] = 50;
+    let hikes = 0;
+    let cuts = 0;
+    for (let k = 0; k < 20; k++) {
+      const h = { ...hot, rate: 4, fed: [], day: k };
+      const c = { ...cold, rate: 4, fed: [], day: k };
+      if (fedMeeting(h, 'fed').rate > 4) hikes++;
+      if (fedMeeting(c, 'fed').rate < 4) cuts++;
+    }
+    expect(hikes).toBe(20);
+    expect(cuts).toBe(20);
+  });
+
+  it('session: funds trade like stocks, bonds pay the locked-in yield, the Fed reports at the end of a level', () => {
+    save.profiles = [];
+    const jim = createProfile('Jim', 4, 1, { jimMode: true })!;
+    session.select(jim.id);
+    const m = session.market!;
+    session.p.purse = 1000;
+    expect(session.marketBuy(INDEX_FUND)).toBe('ok');
+    expect(m.shares[INDEX_FUND]).toBe(1);
+    expect(session.bondBuy(0)).toBe('ok');
+    expect(session.purse).toBe(1000 - m.prices[INDEX_FUND] - BOND_FACE);
+    const bond = m.bonds[0];
+    expect(bond.yld).toBe(m.rate);
+    const evs: (string | null)[] = [];
+    const unsub = session.onMarketTick((_mk, ev) => evs.push(ev.fed ? 'fed' : null));
+    // a Jim Lab level-up is the end of a level: one market move with a Fed report
+    for (let i = 0; i < 3; i++) session.recordJimAnswer(true);
+    expect(evs).toEqual(['fed']);
+    expect(m.fed.length).toBe(1);
+    // lighting a camp is too
+    session.deliver(0);
+    expect(evs).toEqual(['fed', 'fed']);
+    const purse = session.purse;
+    for (let d = m.day; d < bond.matures; d++) session.marketTick();
+    expect(m.bonds.length).toBe(0);
+    expect(session.purse).toBeGreaterThanOrEqual(purse + BOND_FACE);
+    expect(m.interest).toBe(Math.round((BOND_FACE * bond.yld) / 100));
+    // cashing out early gives the nuts back without interest
+    session.bondBuy(BOND_TYPES.length - 1);
+    const before = session.purse;
+    expect(session.bondCashOut(0)).toBe('ok');
+    expect(session.purse).toBe(before + BOND_FACE);
+    // selling locks in the gain against the average cost
+    const paid = m.cost[INDEX_FUND];
+    session.marketSell(INDEX_FUND);
+    expect(m.realized).toBe(m.prices[INDEX_FUND] - paid);
+    const b = portfolioBreakdown(m, session.purse);
+    expect(b.netWorth).toBe(session.purse);
+    unsub();
+    save.profiles = [];
   });
 });
