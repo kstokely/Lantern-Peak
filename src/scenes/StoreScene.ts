@@ -12,10 +12,13 @@ import { session } from '../core/session';
 import { audio } from '../core/audio';
 import { LINES, LineId } from '../core/lines';
 import { hatItemsFor, storeItemsFor } from '../core/store';
+import { JIM_LINES } from '../core/jimText';
+import { NUT_STOCKS, STOCKS_PER_PAGE, lastChange, portfolioCost, portfolioValue } from '../core/nutMarket';
+import { JIM_STOCK_ICONS } from '../art/jim';
 import { addPanel, addText, confetti, makeButton, makeIconButton, makeMuteButton, textStyle, wobble } from '../core/ui';
 import { makeBubble } from '../minigames/widgets';
 
-type Tab = 0 | 1 | 2;
+type Tab = 0 | 1 | 2 | 3; // 3 = Jim's Nut-Market (Jim mode only)
 const COLS = [250, 640, 1030];
 // cards stop at y 716 so the speech bubble band (y 722-846) never covers one
 const ROWS = [305, 585];
@@ -53,6 +56,8 @@ export class StoreScene extends Phaser.Scene {
   private counterHero!: Phaser.GameObjects.Sprite;
   private closing = false;
   private jobRunning = false;
+  private trades = 0;
+  private marketPage = 0;
 
   constructor() {
     super('Store');
@@ -68,6 +73,8 @@ export class StoreScene extends Phaser.Scene {
     this.bubble = null;
     this.closing = false;
     this.jobRunning = false;
+    this.trades = 0;
+    this.marketPage = 0;
   }
 
   create() {
@@ -99,13 +106,20 @@ export class StoreScene extends Phaser.Scene {
     this.marlow = this.add.sprite(1185, 962, friendKey('marlow'), 0).setOrigin(0.5, 1).setScale(0.62);
     this.marlow.setInteractive({ useHandCursor: true }).on('pointerup', () => this.marlowSays('m_welcome'));
 
-    const labels = ['Tools', 'More tools', session.jimMode ? 'Sauces' : 'Hats'];
+    const jim = session.jimMode;
+    if (!jim && this.tab === 3) this.tab = 0;
+    const labels = jim ? ['Tools', 'More', 'Sauces', 'Nut-Market'] : ['Tools', 'More tools', 'Hats'];
     labels.forEach((l, i) => {
-      const b = makeButton(this, 300 + i * 232, 905, 222, 100, l, () => this.showTab(i as Tab), 36);
+      // Jim mode squeezes in a fourth tab; every other profile keeps the original three
+      const b = jim
+        ? makeButton(this, 264 + i * 184, 905, 174, 100, l, () => this.showTab(i as Tab), i === 3 ? 26 : 30)
+        : makeButton(this, 300 + i * 232, 905, 222, 100, l, () => this.showTab(i as Tab), 36);
       this.tabs.push(b);
     });
     // Odd jobs: always available, unlimited; a child who spent every gem can always earn more
-    const job = makeButton(this, 1000, 905, 250, 100, themeText('Odd job:\nearn gems'), () => this.oddJob(), 30, 0x8fd18a);
+    const job = jim
+      ? makeButton(this, 1004, 905, 176, 100, themeText('Odd job:\nearn gems'), () => this.oddJob(), 26, 0x8fd18a)
+      : makeButton(this, 1000, 905, 250, 100, themeText('Odd job:\nearn gems'), () => this.oddJob(), 30, 0x8fd18a);
     this.tweens.add({ targets: job.root, scale: 1.05, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.showTab(this.tab);
     this.time.delayedCall(350, () => this.marlowSays('m_welcome'));
@@ -172,14 +186,145 @@ export class StoreScene extends Phaser.Scene {
   }
 
   private showTab(t: Tab) {
+    if (t === 3 && this.tab !== 3) this.marketHello();
     this.tab = t;
     this.tabs.forEach((b, i) => {
       b.face.setTint(i === t ? 0xffc93c : 0xb8a0d8);
       b.root.setScale(i === t ? 1.04 : 0.96);
     });
     this.cards.forEach((c) => c.destroy());
-    this.cards = this.specs().map((s, i) => this.card(s, COLS[i % 3], ROWS[Math.floor(i / 3)]));
+    this.cards = t === 3 ? this.marketRows() : this.specs().map((s, i) => this.card(s, COLS[i % 3], ROWS[Math.floor(i / 3)]));
     this.refreshPurse();
+  }
+
+  // ---------- Nut-Market (Jim mode only) ----------
+
+  private marketRows(): Phaser.GameObjects.Container[] {
+    const m = session.market;
+    if (!m) return [];
+    const out: Phaser.GameObjects.Container[] = [];
+    const head = this.add.container(0, 0);
+    const value = portfolioValue(m);
+    const gain = value - portfolioCost(m);
+    head.add(this.add.text(80, 168, `Day ${m.day} · moves when Jim levels up`, textStyle(28)).setOrigin(0, 0.5));
+    const pages = Math.ceil(NUT_STOCKS.length / STOCKS_PER_PAGE);
+    const pg = makeButton(this, 652, 166, 196, 60, `Page ${this.marketPage + 1}/${pages} ▶`, () => {
+      this.marketPage = (this.marketPage + 1) % pages;
+      audio.sfx('click');
+      this.showTab(3);
+    }, 26, 0xb8a0d8);
+    head.add(pg.root);
+    const pv = this.add
+      .text(1200, 168, `Shares: ${value} nuts${value > 0 ? ` (${gain >= 0 ? '+' : ''}${gain})` : ''}`, textStyle(30, { color: gain > 0 ? '#a8f0b4' : gain < 0 ? '#ffb4a8' : '#fff1a8' }))
+      .setOrigin(1, 0.5);
+    head.add(pv);
+    out.push(head);
+    // logos: the herring tin, the live trap and a hot sauce bottle reuse shop art; the rest are drawn for the market
+    const icons: [string, number][] = [
+      [toolKey('cocoa'), 0], [JIM_STOCK_ICONS, 0], [JIM_STOCK_ICONS, 1], [JIM_STOCK_ICONS, 2],
+      [JIM_STOCK_ICONS, 3], [toolKey(session.flurryTool), 0], [JIM_STOCK_ICONS, 4], [hatKey(2), 0],
+    ];
+    const first = this.marketPage * STOCKS_PER_PAGE;
+    NUT_STOCKS.slice(first, first + STOCKS_PER_PAGE).forEach((st, r) => {
+      const i = first + r;
+      const y = 252 + r * 122;
+      const c = this.add.container(0, 0);
+      const g = this.add.graphics();
+      g.fillStyle(0x1d1a3a, 0.35).fillRoundedRect(76, y - 50, 1140, 112, 24);
+      g.fillStyle(0xfff8ea, 1).fillRoundedRect(70, y - 56, 1140, 112, 24);
+      g.lineStyle(5, 0x1d1a3a, 1).strokeRoundedRect(70, y - 56, 1140, 112, 24);
+      c.add(g);
+      c.add(this.add.image(128, y, icons[i][0], icons[i][1]).setDisplaySize(84, 84));
+      c.add(this.add.text(186, y - 22, st.ticker, textStyle(38, { color: INK, stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0, 0.5));
+      const nm = this.add.text(186, y + 24, st.name, textStyle(26, { color: '#4a4368', stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0, 0.5);
+      if (nm.width > 300) nm.setScale(300 / nm.width);
+      c.add(nm);
+      // price and the latest move
+      c.add(this.add.image(520, y - 20, TEX2.purse).setDisplaySize(46, 46));
+      c.add(this.add.text(548, y - 20, String(m.prices[i]), textStyle(40, { color: '#ffc93c' })).setOrigin(0, 0.5));
+      const ch = lastChange(m, i);
+      const pct = Math.round(ch * 100);
+      const up = '#2f8f57';
+      const down = '#d8352a';
+      c.add(
+        this.add
+          .text(500, y + 26, m.day === 0 ? 'new listing' : `${pct > 0 ? '▲ +' : pct < 0 ? '▼ ' : ''}${pct}%`, textStyle(28, { color: pct > 0 ? up : pct < 0 ? down : '#6d6690', stroke: '#fff8ea', strokeThickness: 2 }))
+          .setOrigin(0, 0.5),
+      );
+      // sparkline of the last few trading days
+      const h = m.history[i];
+      const lo = Math.min(...h);
+      const hi = Math.max(...h);
+      const sx = 660;
+      const sw = 170;
+      const sp = this.add.graphics();
+      sp.fillStyle(0xe9e1cf, 1).fillRoundedRect(sx - 10, y - 40, sw + 20, 80, 12);
+      const trend = h[h.length - 1] - h[0];
+      sp.lineStyle(5, trend > 0 ? 0x2f8f57 : trend < 0 ? 0xd8352a : 0x6d6690, 1);
+      sp.beginPath();
+      h.forEach((v, k) => {
+        const px = h.length === 1 ? sx : sx + (k / (h.length - 1)) * sw;
+        const py = hi === lo ? y : y + 28 - ((v - lo) / (hi - lo)) * 56;
+        if (k === 0) sp.moveTo(px, py);
+        else sp.lineTo(px, py);
+      });
+      if (h.length === 1) sp.lineTo(sx + sw, y); // a new listing: flat line
+      sp.strokePath();
+      c.add(sp);
+      // holdings
+      const own = m.shares[i];
+      const worth = own * m.prices[i];
+      const pl = worth - m.cost[i];
+      c.add(this.add.text(856, y - 20, `Own ${own}`, textStyle(32, { color: INK, stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0, 0.5));
+      if (own > 0) {
+        const t = this.add
+          .text(856, y + 24, `${pl >= 0 ? '+' : ''}${pl}`, textStyle(28, { color: pl > 0 ? up : pl < 0 ? down : '#6d6690', stroke: '#fff8ea', strokeThickness: 2 }))
+          .setOrigin(0, 0.5);
+        c.add(t);
+      }
+      const buy = makeButton(this, 1028, y - 2, 104, 84, 'Buy', () => this.marketTrade(i, 'buy'), 30, 0x8fd18a);
+      const sell = makeButton(this, 1142, y - 2, 104, 84, 'Sell', () => this.marketTrade(i, 'sell'), 30, own > 0 ? 0xffc93c : 0xb8a0d8);
+      c.add([buy.root, sell.root]);
+      c.setData('spec', st.ticker);
+      out.push(c);
+    });
+    return out;
+  }
+
+  /** A Nut-Market button: buy or sell one share at today's price. */
+  marketTrade(i: number, kind: 'buy' | 'sell'): string {
+    if (this.dialog || this.jobRunning) return 'busy';
+    const m = session.market;
+    if (!m) return 'none';
+    const st = NUT_STOCKS[i];
+    const r = kind === 'buy' ? session.marketBuy(i) : session.marketSell(i);
+    if (r === 'ok') {
+      audio.sfx(kind === 'buy' ? 'buy' : 'loose_gem');
+      this.trades++;
+      // the narrator comments on the first trade of a visit and then every fifth
+      if (this.trades % 5 === 1) this.narrate(kind === 'buy' ? 'j_market_buy' : 'j_market_sell');
+    } else {
+      audio.sfx('wrong');
+      if (r === 'poor') this.marlowSays(null, themeText(`One ${st.ticker} share costs ${m.prices[i]} gems. You need ${m.prices[i] - session.purse} more.`));
+      else if (r === 'max') this.marlowSays(null, `That's all the ${st.ticker} Marlow can sell you!`);
+      else this.marlowSays(null, `Jim has no ${st.ticker} shares to sell.`);
+    }
+    this.showTab(3);
+    return r;
+  }
+
+  /** A narrator-only Nut-Market line (recorded as public/audio/jim_<id>.mp3 when there is one). */
+  private narrate(id: keyof typeof JIM_LINES & string) {
+    this.talk(JIM_LINES[id], id, 650, 783);
+  }
+
+  /** First look at the market this visit: the narrator says whether it opened, rose or fell. */
+  private marketHello() {
+    const m = session.market;
+    if (!m) return;
+    if (m.day === 0) return this.narrate('j_market_open');
+    const avg = NUT_STOCKS.reduce((a, _s, i) => a + lastChange(m, i), 0) / NUT_STOCKS.length;
+    this.narrate(avg >= 0 ? 'j_market_up' : 'j_market_down');
   }
 
   private card(s: CardSpec, x: number, y: number) {

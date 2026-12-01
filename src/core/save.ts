@@ -1,6 +1,7 @@
 // Save file in localStorage ('lanternPeak.v1' key, file version 2), validated on load,
 // memory fallback if storage is blocked. Version-1 files (4 presents per camp, no purse)
 // are migrated on load without losing progress.
+import { cleanMarket } from './nutMarket';
 import {
   AREAS_PER_ZONE,
   GEMS_PER_ZONE,
@@ -214,6 +215,7 @@ function cleanProfile(v: unknown, fromV1: boolean): Profile | null {
   if (v.jimMode === true && !out.dadMode) {
     out.jimMode = true;
     out.jim = cleanDad(v.jim);
+    if (v.market !== undefined) out.market = cleanMarket(v.market);
   }
   return out;
 }

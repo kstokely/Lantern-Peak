@@ -58,7 +58,8 @@ export function hatItemsFor(jimMode: boolean): HatItem[] {
  * replaced by the Squirrel Trap (squirrels can only be caught once it is bought) and a few names change.
  */
 const JIM_RENAME: Partial<Record<ToolId, Pick<StoreItem, 'name' | 'desc'>>> = {
-  cocoa: { name: 'Coffee Mug', desc: 'Free puzzle hint' },
+  cocoa: { name: 'Tin of Herring', desc: 'Free puzzle hint' },
+  iceChisel: { name: 'Shotgun', desc: 'Blast ice walls' },
   springHooves: { name: 'Spring Sneakers', desc: 'Jump extra high' },
   glowLantern: { name: 'Flashlight', desc: 'Light up the dark attic' },
   swiftScarf: { name: 'Running Shoes', desc: 'Walk faster' },
