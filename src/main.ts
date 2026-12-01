@@ -18,6 +18,11 @@ import { MINI_GAME_SCENES } from './minigames';
 import { createProfile, persist, save } from './core/save';
 import { session } from './core/session';
 import { audio } from './core/audio';
+import { onThemeChange } from './art/theme';
+import { JIM_VOICED } from './core/jimText';
+
+// hidden Jim mode: Jim's recordings replace the guide's (and Marlow's) while the Jim theme is on
+onThemeChange((jim) => audio.setJimVoices(jim ? JIM_VOICED : null));
 import { debugRefs } from './core/debug';
 import { placeholderKeys } from './core/placeholderArt';
 
@@ -111,6 +116,25 @@ const debug = {
     session.select(p.id);
     const lv = level !== undefined && Number.isFinite(level) ? Math.max(1, Math.floor(level)) : p.dad?.level ?? 1;
     p.dad = { level: lv, streak: 0, misses: 0 };
+    persist();
+    enter(0, 0, 4);
+    return lv;
+  },
+  /**
+   * Hidden Jim mode: selects (or creates) a Jim-mode profile, sets its Jim level and enters camp 1's Trail.
+   * The optional topic id forces the next Jim Lab question ('cpp_*', 'cs_*' or a reused 's_*').
+   */
+  jim: (level?: number, topic?: string) => {
+    debugRefs.dadTopic = topic ?? null;
+    let p = save.profiles.find((q) => q.jimMode);
+    if (!p) {
+      const made = createProfile('Jim', 4, 0, { jimMode: true });
+      if (!made) return 'full';
+      p = made;
+    }
+    session.select(p.id);
+    const lv = level !== undefined && Number.isFinite(level) ? Math.max(1, Math.floor(level)) : p.jim?.level ?? 1;
+    p.jim = { level: lv, streak: 0, misses: 0 };
     persist();
     enter(0, 0, 4);
     return lv;

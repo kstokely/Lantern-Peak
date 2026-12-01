@@ -1,4 +1,6 @@
 // Summit celebration: the great lantern lights, Bluster cheers up, confetti.
+import { syncTheme } from '../art/theme';
+import { themeText } from '../core/jimText';
 import Phaser from 'phaser';
 import { ANIM, TEX, bgKey, juniperAnim, juniperKey } from '../art/keys';
 import { addHeroSprite, playHero } from '../core/heroArt';
@@ -15,6 +17,7 @@ export class FinaleScene extends Phaser.Scene {
   create() {
     const p = session.profile;
     audio.setMusic('camp5');
+    syncTheme(this, session.jimMode);
     session.finish();
     ensureZoneArt(this, 4);
     releaseZoneArt(this, 4);
@@ -48,7 +51,7 @@ export class FinaleScene extends Phaser.Scene {
       bluster.setFrame(3);
       this.tweens.add({ targets: bluster, x: 420, duration: 1500, ease: 'Sine.easeInOut' });
       addText(this, 640, 120, 'You lit the Lantern Festival!', 60, { color: '#ffc93c' });
-      addText(this, 640, 640, hero === 'bluster' ? 'Even the storm cloud is cheering!' : 'Bluster wants to join the party!', 40);
+      addText(this, 640, 640, themeText(hero === 'bluster' ? 'Even the storm cloud is cheering!' : 'Bluster wants to join the party!'), 40);
     });
     for (let i = 0; i < 4; i++) this.time.delayedCall(1000 + i * 900, () => confetti(this, 300 + Math.random() * 680, 220, 30));
     this.time.delayedCall(3500, () => {

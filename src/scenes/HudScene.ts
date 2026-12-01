@@ -133,7 +133,7 @@ export class HudScene extends Phaser.Scene {
   /** Rebuilds the tool icons and the bell button when the owned tools change. */
   private syncTools() {
     const owned = PACK_TOOLS.filter((t) => session.has(t));
-    const sig = owned.join(',') + (session.has('chimeBell') ? '+bell' : '');
+    const sig = owned.join(',') + (session.has(session.flurryTool) ? '+bell' : '');
     if (sig === this.toolSig) return;
     this.toolSig = sig;
     this.toolIcons.forEach((i) => i.destroy());
@@ -141,8 +141,8 @@ export class HudScene extends Phaser.Scene {
     const step = owned.length > 7 ? Math.floor(460 / (owned.length - 1)) : 68;
     const size = Math.min(62, step - 4);
     this.toolIcons = owned.map((t, i) => this.add.image(530 + i * step, PACK_Y, toolKey(t)).setDisplaySize(size, size));
-    if (session.has('chimeBell') && !this.bell) {
-      this.bell = makeIconButton(this, 1068, PACK_Y, toolKey('chimeBell'), () => this.onBell?.(), 112);
+    if (session.has(session.flurryTool) && !this.bell) {
+      this.bell = makeIconButton(this, 1068, PACK_Y, toolKey(session.flurryTool), () => this.onBell?.(), 112);
       this.bell.root.setScale(0.3);
       this.tweens.add({ targets: this.bell.root, scale: 1, duration: 300, ease: 'Back.easeOut' });
     }

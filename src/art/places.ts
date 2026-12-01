@@ -252,7 +252,7 @@ function buildDoors(): SheetSpec[] {
 
 // ---------------------------------------------------------------- Marlow's trail stall (300x280)
 
-function buildStall(): SheetSpec {
+export function buildStall(): SheetSpec {
   return single(TEX2.stall, 300, 280, (ctx) => {
     groundShadow(ctx, 150, 274, 140, 7);
     // back wall + shelf
@@ -441,11 +441,15 @@ function drawWindow(ctx: Ctx, r: () => number, x: number, y: number, w: number, 
   }, SNOW[2], 3);
 }
 
-function jar(ctx: Ctx, x: number, y: number, w: number, h: number, ramp: string[]): void {
+/** Draws one small gem at (x, y) with scale s (Jim mode's shop swaps in nuts). */
+export type GemPainter = (ctx: Ctx, x: number, y: number, s: number, ramp: string[], lw: number) => void;
+const gemPainter: GemPainter = (ctx, x, y, s, ramp, lw) => drawGem(ctx, x, y, s, ramp, lw);
+
+function jar(ctx: Ctx, x: number, y: number, w: number, h: number, ramp: string[], paint: GemPainter): void {
   const body = (c: Ctx) => roundRect(c, x - w / 2, y - h, w, h, 8);
   inked(ctx, body, rgba(ICE[3], 0.45), 3.5);
   clipped(ctx, body, () => {
-    for (let k = 0; k < 4; k++) drawGem(ctx, x - w / 4 + (k % 2) * (w / 2), y - 12 - Math.floor(k / 2) * 16, 0.24, ramp, 1.5);
+    for (let k = 0; k < 4; k++) paint(ctx, x - w / 4 + (k % 2) * (w / 2), y - 12 - Math.floor(k / 2) * 16, 0.24, ramp, 1.5);
     fillPath(ctx, (c) => c.rect(x - w / 2 + 5, y - h + 6, 5, h - 12), rgba(CREAM, 0.55));
   });
   inked(ctx, (c) => roundRect(c, x - w / 2 - 3, y - h - 8, w + 6, 10, 3), WOOD[1], 3);
@@ -458,7 +462,7 @@ function crateBox(ctx: Ctx, x: number, y: number, w: number, h: number, col: str
   strokePath(ctx, (c) => { c.moveTo(x - w / 2, y - h); c.lineTo(x + w / 2, y); c.moveTo(x + w / 2, y - h); c.lineTo(x - w / 2, y); }, rgba(INK, 0.35), 3);
 }
 
-function buildShopBg(): SheetSpec {
+export function buildShopBg(paint: GemPainter = gemPainter): SheetSpec {
   return single(TEX2.shopBg, W, H, (ctx) => {
     const r = rng(7301);
     plankWall(ctx, r, [WOOD[0], WOOD[1], WOOD[2]]);
@@ -489,10 +493,10 @@ function buildShopBg(): SheetSpec {
     shelves.forEach((y, si) => {
       shelfBoard(ctx, 960, 1240, y);
       if (si === 0) {
-        jar(ctx, 1000, y, 44, 56, GEM_RAMPS[0]);
-        jar(ctx, 1060, y, 44, 64, GEM_RAMPS[3]);
-        jar(ctx, 1120, y, 44, 52, GEM_RAMPS[4]);
-        jar(ctx, 1186, y, 50, 60, GEM_RAMPS[5]);
+        jar(ctx, 1000, y, 44, 56, GEM_RAMPS[0], paint);
+        jar(ctx, 1060, y, 44, 64, GEM_RAMPS[3], paint);
+        jar(ctx, 1120, y, 44, 52, GEM_RAMPS[4], paint);
+        jar(ctx, 1186, y, 50, 60, GEM_RAMPS[5], paint);
       } else if (si === 1) {
         crateBox(ctx, 1010, y, 70, 56, WOOD[2]);
         // rolled maps
@@ -538,7 +542,7 @@ function buildShopBg(): SheetSpec {
     inked(ctx, (c) => { c.moveTo(70, 774); c.lineTo(150, 774); c.lineTo(140, 744); c.lineTo(80, 744); c.closePath(); }, ROCK[2], 4);
     inked(ctx, (c) => roundRect(c, 104, 700, 12, 46, 4), ROCK[1], 3);
     inked(ctx, (c) => roundRect(c, 60, 690, 100, 12, 5), ROCK[2], 3);
-    drawGem(ctx, 1170, 748, 0.5, GEM_RAMPS[1], 3);
+    paint(ctx, 1170, 748, 0.5, GEM_RAMPS[1], 3);
   });
 }
 

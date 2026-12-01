@@ -23,6 +23,9 @@ import { buildFlurries, flurrySilhouette } from './flurries';
 import { buildPlaces } from './places';
 import { buildAreaBackgrounds, buildAreaLayer, AREA_ZONES } from './areas';
 import { buildPlatforms } from './platforms';
+import { buildJimExtras, buildJimHeroSheet, buildJimThemeSheets, jimFlurrySilhouette, jimHatAnchor, jimSquirrelHatAnchor } from './jim';
+import { isJimTheme } from './themeState';
+import { heroHatAnchor as normalHeroHatAnchor } from './heroes';
 
 export { JUNIPER_FRAMES, JUNIPER_ANIM_LAND } from './juniper';
 export { juniperHatAnchor, ANIM_LOOSE_GEM, ANIM_BELL_RING } from './store';
@@ -30,7 +33,13 @@ export { LODGE_SHELVES } from './places';
 export { AREA_NAMES } from './areas';
 export { drawCountIcon } from './counting';
 export { drawFlurry, flurrySilhouette } from './flurries';
-export { heroHatAnchor, drawHero, buildHeroSheet, heroAnimSpecs } from './heroes';
+export { drawHero, buildHeroSheet, heroAnimSpecs } from './heroes';
+
+/** Hat placement for a hero frame; in the Jim theme Juniper's slot is Jim and the others are squirrels. */
+export function heroHatAnchor(hero: HeroId, frame: number): { dx: number; dy: number; rot: number; scale: number } {
+  if (isJimTheme()) return hero === 'juniper' ? jimHatAnchor(frame) : jimSquirrelHatAnchor(hero, frame);
+  return normalHeroHatAnchor(hero, frame);
+}
 export { heroPortraitKey, heroKey, heroAnim } from './keys';
 
 export interface ArtBundle {
@@ -42,7 +51,7 @@ type Builder = () => { sheets: SheetSpec[]; anims?: AnimSpec[] };
 
 const spriteBuilders: Builder[] = [
   buildJuniper, buildItems, buildFriends, buildUI, buildManipulatives,
-  buildCountIcons, buildStore, buildFlurries, buildPlaces, buildHeroPortraits, buildPlatforms,
+  buildCountIcons, buildStore, buildFlurries, buildPlaces, buildHeroPortraits, buildPlatforms, buildJimExtras,
 ];
 
 function collect(builders: Builder[], only?: (key: string) => boolean): ArtBundle {
@@ -78,7 +87,12 @@ const BOOT_ZONES = [0];
 
 let cached: ArtBundle | undefined;
 
-function addSheet(scene: Phaser.Scene, s: SheetSpec): void {
+/** The normal (non-Jim) sprite sheet for a key, from the boot bundle (used to restore after the Jim theme). */
+export function normalSpriteSheet(key: string): SheetSpec | undefined {
+  return (cached ??= collect(spriteBuilders)).sheets.find((x) => x.key === key);
+}
+
+export function addSheet(scene: Phaser.Scene, s: SheetSpec): void {
   const tm = scene.textures;
   if (tm.exists(s.key)) return;
   const tex = tm.addCanvas(s.key, s.canvas);
@@ -135,13 +149,15 @@ export function ensureHeroArt(scene: Phaser.Scene, hero: HeroId, scarf: number):
   if (hasHeroArt(scene, hero, s)) return;
   if (hero === 'juniper') {
     if (!scene.textures.exists(juniperKey(s))) {
-      const sheet = (cached ??= collect(spriteBuilders)).sheets.find((x) => x.key === juniperKey(s));
+      const sheet = isJimTheme()
+        ? buildJimThemeSheets().find((x) => x.key === juniperKey(s))
+        : (cached ??= collect(spriteBuilders)).sheets.find((x) => x.key === juniperKey(s));
       if (sheet) addSheet(scene, sheet);
     }
     for (const a of juniperAnimSpecs(juniperKey(s), (b) => heroAnim(b, 'juniper', s))) addAnim(scene, a);
     return;
   }
-  if (!scene.textures.exists(heroKey(hero, s))) addSheet(scene, buildHeroSheet(hero, s));
+  if (!scene.textures.exists(heroKey(hero, s))) addSheet(scene, isJimTheme() ? buildJimHeroSheet(hero, s) : buildHeroSheet(hero, s));
   for (const a of heroAnimSpecs(hero, s)) addAnim(scene, a);
 }
 
@@ -220,6 +236,6 @@ export function releaseZoneArt(scene: Phaser.Scene, keep: number | number[], are
  */
 export function ensureFlurrySilhouette(scene: Phaser.Scene, kind: number): string {
   const key = flurrySilKey(kind);
-  if (!scene.textures.exists(key)) scene.textures.addCanvas(key, flurrySilhouette(kind % FLURRY_KINDS));
+  if (!scene.textures.exists(key)) scene.textures.addCanvas(key, isJimTheme() ? jimFlurrySilhouette(kind % FLURRY_KINDS) : flurrySilhouette(kind % FLURRY_KINDS));
   return key;
 }

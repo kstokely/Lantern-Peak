@@ -139,6 +139,29 @@ Counting and story pictures must draw the named thing (gems, pinecones, stars, l
 | T6 (L11+) | PRF conflict Ru·v_max = λc/8, Doppler FFT sizing, link budget → range, aliased Doppler bin | real-time data budget, pipeline latency, FFT operation counts, DSP core sizing |
 
 Debug: `__LP.debug.dad(level?, topic?)` selects or creates a Dad profile at that level and enters camp 1; the optional topic id forces the next Dad Lab question. tests/dad.test.ts re-solves every topic with an independent solver (levels 1-30 × 300 seeds).
+## Hidden Jim mode (easter egg)
+**Unlock:** on the New player screen, type the name **Jim**. A fifth grade option, **Jim**, pops in (like Dad mode) and the preview turns into Jim. The profile is saved with `jimMode: true` (never together with `dadMode`); its card shows Jim's portrait, a "Jim mode" badge and "Jim Lv N · X nuts".
+
+**Story:** squirrels raided Jim's house and ran up Lantern Peak with his nuts. Everything is a texture swap under the same keys and frame layouts (src/art/jim.ts, applied by `syncTheme` in src/art/theme.ts when a scene starts), so no game logic changes:
+- Jim (glasses, short graying brown hair, olive honeycomb fleece, navy tee, blue lanyard) replaces Juniper in every colour; the friends become squirrels (Pip gray, Marlow red with an apron and cap, Odette with spectacles, Bluster a flying squirrel).
+- Gems are nuts (acorn, walnut, hazelnut, peanut, pecan, golden acorn), loose gems are acorns, the purse is a nut sack, presents are kraft paper with an acorn print, and the stall and shop show nut jars.
+- The ten Flurries are squirrels (Nutmeg, Hazel, Chestnut, Pecan, Cashew, Acorn, Walnut, Peanut, Almond, Pistachio). Catching one needs the **Squirrel Trap** (Marlow, 60 nuts), which takes the Chime Bell's slot; the Flurry Lodge is the Squirrel Shed.
+- Shop items are renamed (Coffee Mug, Spring Sneakers, Flashlight, Running Shoes, Nut Magnet, Peanut Butter Bait, House Blueprints, Grippy Slippers). Every other on-screen line is rewritten by `themeText` (src/core/jimText.ts).
+- Voice: Jim and Marlow have their own lines (`JIM_LINES`), played from public/audio/jim_<id>.mp3 when present. Jim mode never plays Juniper's normal recordings; a missing Jim file is silent.
+
+**Play:** every present, frost gem, Flurry riddle and odd job opens **Jim Lab** (Dad Lab's terminal bench, tagged C++ or CS), on a separate Jim level that climbs like the Dad level. About half the questions are C++ snippets ("what does this print?"), a quarter are new CS topics, and a quarter reuse Dad mode's general software topics (never radar).
+
+| Tier | C++ | CS |
+|---|---|---|
+| T1 | integer arithmetic, pre/post-increment, for loops | counting graph edges |
+| T2 | std::vector, references and pointers, while loops, sizeof | postfix with a stack |
+| T3 | recursion, std::string, stacks and queues, constructors and destructors | binary heaps, Big-O scaling |
+| T4 | std::map and std::set, virtual functions, <algorithm> | sorting work, binary search trees |
+| T5 | pointer arithmetic, copies vs references, overload resolution, bits | breadth-first search, dynamic programming |
+| T6 | templates and constexpr, lambdas and captures, smart pointers | 0/1 knapsack |
+
+Debug: `__LP.debug.jim(level?, topic?)`. tests/jim.test.ts compiles every generated C++ program with g++ and checks it prints the expected answer (skipped when g++ is missing).
+
 ---
 
 # v3: heroes, followers, camp music

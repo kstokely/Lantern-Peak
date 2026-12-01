@@ -233,6 +233,41 @@ const TOOLS: Record<ToolId, (ctx: Ctx) => void> = {
     sparkle(ctx, 106, 30, 7);
   },
 
+  // hidden Jim mode: a wire live-catch cage trap with a peanut as bait
+  squirrelTrap(ctx) {
+    groundShadow(ctx, 64, 112, 54, 7);
+    const x0 = 14;
+    const y0 = 46;
+    const w = 100;
+    const h = 60;
+    const d = 16; // depth offset (back face up and to the right)
+    // back face + top + side
+    inked(ctx, (c) => poly(c, [x0, y0, x0 + d, y0 - d, x0 + w + d, y0 - d, x0 + w + d, y0 + h - d, x0 + w, y0 + h, x0, y0 + h]), mix(ROCK[0], INK, 0.2), 4);
+    // peanut bait inside
+    inked(ctx, (c) => { ellipse(c, 60, 88, 11, 8, -0.3); ellipse(c, 75, 82, 10, 7.5, -0.3); }, WOOD[3], 2.5);
+    strokePath(ctx, (c) => { c.moveTo(56, 84); c.lineTo(59, 91); c.moveTo(72, 78); c.lineTo(75, 85); }, WOOD[2], 2);
+    // wire mesh: verticals and horizontals on the front, verticals on top
+    const wire = mix(ROCK[2], SNOW[1], 0.4);
+    for (let k = 0; k <= 8; k++) {
+      const x = x0 + (w * k) / 8;
+      strokePath(ctx, (c) => { c.moveTo(x, y0); c.lineTo(x, y0 + h); }, wire, 2.4);
+      strokePath(ctx, (c) => { c.moveTo(x, y0); c.lineTo(x + d, y0 - d); }, wire, 2);
+    }
+    for (let k = 0; k <= 4; k++) {
+      const y = y0 + (h * k) / 4;
+      strokePath(ctx, (c) => { c.moveTo(x0, y); c.lineTo(x0 + w, y); }, wire, 2.4);
+    }
+    strokePath(ctx, (c) => { c.moveTo(x0 + w, y0); c.lineTo(x0 + w + d, y0 - d); c.lineTo(x0 + w + d, y0 + h - d); c.lineTo(x0 + w, y0 + h); }, wire, 2.4);
+    // frame outline
+    strokePath(ctx, (c) => { roundRect(c, x0, y0, w, h, 3); }, INK, 3);
+    strokePath(ctx, (c) => { c.moveTo(x0, y0); c.lineTo(x0 + d, y0 - d); c.lineTo(x0 + w + d, y0 - d); c.lineTo(x0 + w + d, y0 + h - d); c.lineTo(x0 + w, y0 + h); c.moveTo(x0 + w + d, y0 - d); c.lineTo(x0 + w, y0); }, INK, 3);
+    // propped-open door on the left and a carry handle on top
+    inked(ctx, (c) => poly(c, [x0 - 2, y0 - 2, x0 - 12, y0 - 30, x0 + 4, y0 - 40, x0 + 12, y0 - 12]), rgba(SNOW[1], 0.25), 3);
+    inked(ctx, (c) => { c.moveTo(48, y0 - 8); c.quadraticCurveTo(66, y0 - 30, 84, y0 - 8); }, null, 3);
+    strokePath(ctx, (c) => { c.moveTo(48, y0 - 8); c.quadraticCurveTo(66, y0 - 30, 84, y0 - 8); }, WOOD[2], 4);
+    sparkle(ctx, 112, 22, 7);
+  },
+
   glowLantern(ctx) {
     softGlow(ctx, 64, 70, 66, WARM[3], 0.75);
     bandGlow(ctx, 64, 70, 54, WARM[4], 0.35, 4);

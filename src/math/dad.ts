@@ -90,7 +90,7 @@ function fmtHz(hz: number): string {
 
 // ---------------------------------------------------------------- topic registry
 
-interface Built {
+export interface Built {
   /** Inputs of the formula (undefined entries are dropped). */
   params: Record<string, number | string | undefined>;
   /** The exact (unrounded) answer. */
@@ -109,9 +109,9 @@ interface Built {
   near?: number[];
 }
 
-interface Topic {
+export interface Topic<C extends string = DadCategory> {
   id: string;
-  category: DadCategory;
+  category: C;
   tier: number;
   title: string;
   make: (L: number, rng: Rng) => Built;
@@ -2656,17 +2656,19 @@ const UNIT_PHRASE: Record<string, string> = {
   bin: 'as a bin index',
   bucket: 'as a bucket index',
   real: 'as a real number',
+  output: 'with the exact output',
+  count: 'as a count',
 };
 
 /** Short label beside the entry field. */
 export function dadUnitLabel(unit: string): string {
-  return ({ linear: '×', decimal: 'dec', binary: 'bin', speedup: '×', real: '' } as Record<string, string>)[unit] ?? unit;
+  return ({ linear: '×', decimal: 'dec', binary: 'bin', speedup: '×', real: '', output: '' } as Record<string, string>)[unit] ?? unit;
 }
 
 function askText(unit: string, decimals: number, exact: boolean): string {
   // every phrase contains the unit word itself
   const u = UNIT_PHRASE[unit] ?? `in ${unit}`;
-  if (exact) return `Answer ${u}, exact integer.`;
+  if (exact) return unit === 'output' ? `Answer ${u}.` : `Answer ${u}, exact integer.`;
   if (decimals === 0) return `Answer ${u}, to the nearest whole number.`;
   return `Answer ${u}, to ${decimals} decimal place${decimals > 1 ? 's' : ''}.`;
 }
@@ -2699,7 +2701,8 @@ function nearMisses(rng: Rng, answer: number, d: number, tol: number, exact: boo
   return out;
 }
 
-function build(t: Topic, L: number, rng: Rng): Problem {
+/** Assemble a Problem from a topic (also used by hidden Jim mode, src/math/jim.ts). */
+export function buildTopic(t: Topic<DadCategory | 'cpp' | 'cs'>, L: number, rng: Rng): Problem {
   const b = t.make(L, rng);
   const exact = !!b.exact && Number.isInteger(b.value);
   const d = exact ? 0 : Math.max(0, Math.min(6, b.decimals));
@@ -2708,7 +2711,7 @@ function build(t: Topic, L: number, rng: Rng): Problem {
   const given = b.given ?? [];
   const ask = askText(b.unit, d, exact);
   const prompt = [b.question, given.length ? `Use ${given.join('; ')}.` : '', ask].filter(Boolean).join(' ');
-  const label = ({ decimal: '', binary: '', index: '', bin: '', bucket: '' } as Record<string, string>)[b.unit] ?? dadUnitLabel(b.unit);
+  const label = ({ decimal: '', binary: '', index: '', bin: '', bucket: '', output: '' } as Record<string, string>)[b.unit] ?? dadUnitLabel(b.unit);
   const aStr = `${exact ? fmt(answer, 0) : fixed(answer, d)}${label ? ` ${label}` : ''}`;
   const hint = hintLeaks(b.hint, answer) ? FALLBACK_HINT : b.hint;
   const choices = [answer, ...nearMisses(rng, answer, d, tol, exact, b.near ?? [])];
@@ -2765,7 +2768,7 @@ export function generateDadProblem(level: number, rng: Rng, opts: DadOpts = {}):
   const L = Number.isFinite(level) ? Math.max(1, Math.floor(level)) : 1;
   if (opts.topic) {
     const t = TOPICS.find((x) => x.id === opts.topic);
-    if (t) return build(t, L, rng);
+    if (t) return buildTopic(t, L, rng);
   }
   const T = dadTier(L);
   const cat: DadCategory = opts.category ?? (rng() < 0.5 ? 'radar' : 'software');
@@ -2774,7 +2777,7 @@ export function generateDadProblem(level: number, rng: Rng, opts: DadOpts = {}):
     rng,
     pool.map((x) => [x, weightAt(x, T, L)] as const),
   );
-  return build(t, L, rng);
+  return buildTopic(t, L, rng);
 }
 
 /** The sequence used inside one Dad Lab visit: never the same topic twice in a row. */

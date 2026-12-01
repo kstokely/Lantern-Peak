@@ -210,6 +210,11 @@ function cleanProfile(v: unknown, fromV1: boolean): Profile | null {
     out.dadMode = true;
     out.dad = cleanDad(v.dad);
   }
+  // hidden Jim mode: same rule, only an explicit `jimMode: true` (never both modes on one profile)
+  if (v.jimMode === true && !out.dadMode) {
+    out.jimMode = true;
+    out.jim = cleanDad(v.jim);
+  }
   return out;
 }
 
@@ -263,7 +268,7 @@ function freshStrands(grade: Grade): Record<Strand, StrandProgress> {
   return out;
 }
 
-export function createProfile(name: string, grade: Grade, scarf: number, opts: { dadMode?: boolean } = {}): Profile | null {
+export function createProfile(name: string, grade: Grade, scarf: number, opts: { dadMode?: boolean; jimMode?: boolean } = {}): Profile | null {
   if (save.profiles.length >= MAX_PROFILES) return null;
   const clean = name.trim().slice(0, MAX_NAME) || 'Friend';
   const p: Profile = {
@@ -290,6 +295,9 @@ export function createProfile(name: string, grade: Grade, scarf: number, opts: {
   if (opts.dadMode) {
     p.dadMode = true;
     p.dad = { level: 1, streak: 0, misses: 0 };
+  } else if (opts.jimMode) {
+    p.jimMode = true;
+    p.jim = { level: 1, streak: 0, misses: 0 };
   }
   save.profiles.push(p);
   save.lastProfileId = p.id;

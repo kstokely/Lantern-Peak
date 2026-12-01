@@ -46,7 +46,7 @@ const mono = (size: number, color: string, extra: Partial<Phaser.Types.GameObjec
 });
 
 export class DadLabScene extends MiniGameScene {
-  protected readonly title = 'Dad Lab';
+  protected readonly title: string = 'Dad Lab';
   protected wideBadge = true;
   private deck = new DadDeck();
   private pad: AnswerPad | null = null;
@@ -55,8 +55,23 @@ export class DadLabScene extends MiniGameScene {
   private scarf = 0;
   private heroId: HeroId = 'juniper';
 
-  constructor() {
-    super({ key: miniGameSceneKey('dadLab') });
+  constructor(key: string = miniGameSceneKey('dadLab')) {
+    super({ key });
+  }
+
+  /** Lines shown beside the pad after a right answer (Jim Lab has its own). */
+  protected cheers(): string[] {
+    return CHEERS;
+  }
+
+  /** Tag over the question for a category. */
+  protected tagFor(category: string): string {
+    return category === 'radar' ? 'RADAR' : category === 'cpp' ? 'C++' : category === 'cs' ? 'CS' : 'SOFTWARE';
+  }
+
+  /** Language label in the corner of a code box. */
+  protected codeLang(): string {
+    return 'C';
   }
 
   init(data: Parameters<MiniGameScene['init']>[0]) {
@@ -140,7 +155,7 @@ export class DadLabScene extends MiniGameScene {
     playHero(this.juniper, ANIM.idle, this.heroId, this.scarf);
   }
 
-  private keep<T extends Phaser.GameObjects.GameObject>(o: T): T {
+  protected keep<T extends Phaser.GameObjects.GameObject>(o: T): T {
     this.objs.push(o);
     return o;
   }
@@ -149,8 +164,8 @@ export class DadLabScene extends MiniGameScene {
     const d = problem.data;
     if (d.kind !== 'dad') return;
     // tag + title
-    const radar = d.category === 'radar';
-    const tag = this.keep(this.add.text(LX + 12, 196, radar ? 'RADAR' : 'SOFTWARE', mono(22, '#04110a', { fontStyle: 'bold' })).setOrigin(0, 0.5));
+    const radar = d.category === 'radar' || d.category === 'cpp';
+    const tag = this.keep(this.add.text(LX + 12, 196, this.tagFor(d.category), mono(22, '#04110a', { fontStyle: 'bold' })).setOrigin(0, 0.5));
     const tg = this.keep(this.add.graphics());
     tg.fillStyle(radar ? AMBER : GREEN, 1).fillRoundedRect(LX, 180, tag.width + 24, 32, 6);
     tag.setDepth(1);
@@ -200,7 +215,7 @@ export class DadLabScene extends MiniGameScene {
   protected onRoundWon() {
     const t = this.add.text(PAD_X, PAD_TOP - 18, '✓ CORRECT', mono(26, CSS.green, { fontStyle: 'bold' })).setOrigin(0.5).setDepth(20);
     const cheer = this.add
-      .text(PAD_X - 40, 760, CHEERS[Math.floor(this.rng() * CHEERS.length)], mono(22, CSS.amber, { fontStyle: 'bold', wordWrap: { width: 220 } }))
+      .text(PAD_X - 40, 760, this.cheers()[Math.floor(this.rng() * this.cheers().length)], mono(22, CSS.amber, { fontStyle: 'bold', wordWrap: { width: 220 } }))
       .setOrigin(0.5)
       .setDepth(20);
     this.objs.push(t, cheer);
@@ -275,7 +290,7 @@ export class DadLabScene extends MiniGameScene {
     const g = this.frame(new Phaser.Geom.Rectangle(r.x, r.y, r.width, boxH));
     if (code) {
       g.fillStyle(0x0d2416, 1).fillRect(r.x + 2, r.y + 2, 40 * k, boxH - 4);
-      this.label(r.x + r.width - 10, r.y + 6, 'C', CSS.dim, 16, 1, 0);
+      this.label(r.x + r.width - 10, r.y + 6, this.codeLang(), CSS.dim, 16, 1, 0);
     }
     t.setDepth(1);
   }

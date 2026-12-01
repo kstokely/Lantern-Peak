@@ -99,6 +99,8 @@ export const TOOL_IDS = [
   'cocoa', 'springHooves', 'chimeBell', 'glowLantern', 'iceChisel', 'swiftScarf', 'gemMagnet', 'silverBell', 'trailMap',
   // v4 platforming tools
   'gripHooves', 'cloudBoots', 'featherCape',
+  // hidden Jim mode: replaces the Chime Bell there (squirrels can only be caught with it)
+  'squirrelTrap',
 ] as const;
 export type ToolId = (typeof TOOL_IDS)[number];
 export const toolKey = (id: ToolId) => `tool-${id}`;

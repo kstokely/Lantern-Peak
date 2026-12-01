@@ -1,6 +1,8 @@
 // One area of a camp: walk and hop, collect loose gems (money), frost gems (Frost Lock) and
 // presents (mini games), use doorways between the Trail and its side areas, visit Marlow's stall,
 // befriend Flurries with the bell, light the camp at the sled with any 4 of 6 lanterns.
+import { syncTheme } from '../art/theme';
+import { JIM_LINES, flurryNames, lineText, themeText } from '../core/jimText';
 import Phaser from 'phaser';
 import { ANIM, ANIM2, BG_SCROLL, BgLayer, TEX, TEX2, areaBgKey, bgKey, friendKey, gemKey, hatKey, presentKey, HeroId } from '../art/keys';
 import {
@@ -223,6 +225,7 @@ export class WorldScene extends Phaser.Scene implements DebugWorld {
       this.scene.start('Profiles');
       return;
     }
+    syncTheme(this, session.jimMode);
     this.scarf = p.scarf;
     this.heroId = session.hero;
     const zp = p.zones[this.zone];
@@ -446,7 +449,7 @@ export class WorldScene extends Phaser.Scene implements DebugWorld {
     this.stall = this.add.image(x, GROUND_Y + 6, TEX2.stall).setOrigin(0.5, 1).setDepth(1.6);
     this.stall.setInteractive({ useHandCursor: true });
     // Odd jobs: an always-available way to earn gems, so a child who spent everything is never stuck
-    this.oddJobBtn = makeButton(this, x, GROUND_Y - 336, 330, 96, 'Odd job: earn gems', () => this.oddJob(), 32, 0x8fd18a);
+    this.oddJobBtn = makeButton(this, x, GROUND_Y - 336, 330, 96, themeText('Odd job: earn gems'), () => this.oddJob(), 32, 0x8fd18a);
     this.oddJobBtn.root.setDepth(1.7);
   }
 
@@ -756,7 +759,7 @@ export class WorldScene extends Phaser.Scene implements DebugWorld {
       this.sayLine(v.line);
       audio.sfx('wrong');
       wobble(this, d.sprite);
-      const item = storeItem(v.tool);
+      const item = storeItem(v.tool, session.jimMode);
       if (item && !session.canAfford(item.price)) this.time.delayedCall(4200, () => this.sayLine('v_oddjob'));
       return;
     }
@@ -851,7 +854,7 @@ export class WorldScene extends Phaser.Scene implements DebugWorld {
       audio.sfx('flurry');
       return;
     }
-    if (!session.has('chimeBell')) {
+    if (!session.has(session.flurryTool)) {
       this.sayLine('v_flurry_shy');
       return;
     }
@@ -859,13 +862,13 @@ export class WorldScene extends Phaser.Scene implements DebugWorld {
   }
 
   private flurryName(kind: number) {
-    return ['Puffle', 'Nib', 'Twigget', 'Hushwing', 'Glint', 'Drip', 'Tocky', 'Whirr', 'Auro', 'Starlet'][kind] ?? 'friend';
+    return flurryNames()[kind] ?? 'friend';
   }
 
   /** The Chime Bell: a nearby Flurry stops to listen and asks one Frost Lock riddle. */
   ringBell(): string {
     if (this.busy || this.leaving) return 'busy';
-    if (!session.has('chimeBell')) {
+    if (!session.has(session.flurryTool)) {
       this.sayLine('v_flurry_shy');
       return 'no-bell';
     }
@@ -1579,6 +1582,7 @@ export class WorldScene extends Phaser.Scene implements DebugWorld {
   private launchMiniGame(id: MiniGameId, rounds: number, done: (completed: boolean) => void) {
     // hidden Dad mode: every present (3 rounds), frost gem and Flurry riddle (1 round) is Dad Lab
     if (session.dadMode) id = 'dadLab';
+    else if (session.jimMode) id = 'jimLab';
     let key = miniGameSceneKey(id);
     if (!this.game.scene.getScene(key)) {
       id = 'frostLock';
@@ -1780,6 +1784,8 @@ export class WorldScene extends Phaser.Scene implements DebugWorld {
   // ---------- helpers ----------
 
   private say(text: string, voice?: string, ms?: number) {
+    // hidden Jim mode: Jim's own wording for his recorded lines, the squirrel retelling for the rest
+    if (session.jimMode) text = voice?.startsWith('m_') && JIM_LINES[voice] ? 'Marlow: ' + JIM_LINES[voice] : lineText(voice, text);
     if (this.scene.isActive('Hud') || this.scene.isPaused('Hud')) this.hud.say(text, voice, ms);
   }
 

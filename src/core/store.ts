@@ -42,7 +42,30 @@ export const HAT_ITEMS: HatItem[] = [
   { index: 4, name: 'Star Band', price: 60, litCamp: 4 },
 ];
 
-export const storeItem = (id: ToolId) => STORE_ITEMS.find((s) => s.id === id)!;
+/**
+ * Hidden Jim mode's catalogue: the same shelf, retold for a squirrel-infested house. The Chime Bell is
+ * replaced by the Squirrel Trap (squirrels can only be caught once it is bought) and a few names change.
+ */
+const JIM_RENAME: Partial<Record<ToolId, Pick<StoreItem, 'name' | 'desc'>>> = {
+  cocoa: { name: 'Coffee Mug', desc: 'Free puzzle hint' },
+  springHooves: { name: 'Spring Sneakers', desc: 'Jump extra high' },
+  glowLantern: { name: 'Flashlight', desc: 'Light up the dark attic' },
+  swiftScarf: { name: 'Running Shoes', desc: 'Walk faster' },
+  gemMagnet: { name: 'Nut Magnet', desc: 'Nuts fly to you' },
+  silverBell: { name: 'Peanut Butter Bait', desc: 'Lures squirrels from afar' },
+  trailMap: { name: 'House Blueprints', desc: 'Shows secrets' },
+  gripHooves: { name: 'Grippy Slippers', desc: 'No sliding on ice' },
+};
+export const JIM_STORE_ITEMS: StoreItem[] = STORE_ITEMS.map((it) =>
+  it.id === 'chimeBell'
+    ? { id: 'squirrelTrap', name: 'Squirrel Trap', price: 60, litCamp: 0, desc: 'Catch squirrels' }
+    : { ...it, ...(JIM_RENAME[it.id] ?? {}) },
+);
+
+export const storeItemsFor = (jimMode: boolean) => (jimMode ? JIM_STORE_ITEMS : STORE_ITEMS);
+
+export const storeItem = (id: ToolId, jimMode = false) =>
+  storeItemsFor(jimMode).find((s) => s.id === id) ?? [...STORE_ITEMS, ...JIM_STORE_ITEMS].find((s) => s.id === id)!;
 
 /** True when a camp requirement is met: litCamp 0 always, else zone litCamp-1 is delivered. */
 export function campLit(delivered: boolean[], litCamp: number) {

@@ -106,7 +106,7 @@ export type ProblemData =
   | {
       kind: 'dad';
       topic: string;
-      category: 'radar' | 'software';
+      category: 'radar' | 'software' | 'cpp' | 'cs';
       params: Record<string, number | string>;
       unit: string;
       decimals: number;
@@ -216,6 +216,11 @@ export interface Profile {
   dadMode?: boolean;
   /** Dad Lab progress: level starts at 1 and has no upper cap. Present only when dadMode. */
   dad?: StrandProgress;
+  // ---- hidden Jim mode (optional; absent on every other profile) ----
+  /** True for a profile created with the name "Jim": C++ / computer-science Jim Lab everywhere, squirrel theme. */
+  jimMode?: boolean;
+  /** Jim Lab progress: level starts at 1 and has no upper cap. Present only when jimMode. */
+  jim?: StrandProgress;
 }
 
 export interface SaveFile {
@@ -227,7 +232,7 @@ export interface SaveFile {
 
 // ---------- Mini games ----------
 
-export type MiniGameId = 'frostLock' | 'iceBridge' | 'gemSort' | 'pieShare' | 'clockTower' | 'coinShop' | 'trailFriend' | 'snowScale' | 'dadLab';
+export type MiniGameId = 'frostLock' | 'iceBridge' | 'gemSort' | 'pieShare' | 'clockTower' | 'coinShop' | 'trailFriend' | 'snowScale' | 'dadLab' | 'jimLab';
 
 /** Phaser scene keys for mini games: `mg-${MiniGameId}`. */
 export const miniGameSceneKey = (id: MiniGameId) => `mg-${id}`;
