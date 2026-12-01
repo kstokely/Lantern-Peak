@@ -7,6 +7,7 @@ import { TEX, TEX2, hatKey, toolKey } from '../art/keys';
 import { JIM_EXCHANGE_CAST, JIM_STOCK_ICONS } from '../art/jim';
 import { syncTheme } from '../art/theme';
 import { session } from '../core/session';
+import { marketVoice } from '../core/marketVoice';
 import { audio } from '../core/audio';
 import { JIM_LINES, lineText } from '../core/jimText';
 import { makeButton, makeIconButton, makeMuteButton, textStyle } from '../core/ui';
@@ -56,7 +57,6 @@ export class ExchangeScene extends Phaser.Scene {
   private bubble: Phaser.GameObjects.Container | null = null;
   private bubbleTimer: Phaser.Time.TimerEvent | null = null;
   private closing = false;
-  private said = new Set<string>();
 
   constructor() {
     super('Exchange');
@@ -69,7 +69,6 @@ export class ExchangeScene extends Phaser.Scene {
     this.objs = [];
     this.bubble = null;
     this.closing = false;
-    this.said = new Set();
     this.page = 0;
   }
 
@@ -112,12 +111,18 @@ export class ExchangeScene extends Phaser.Scene {
     else this.newsPage(m);
     this.nav();
     this.purseText.setText(String(session.purse));
-    // the narrator introduces each page once per visit
-    const intro = { market: null, detail: 'j_barnaby', portfolio: null, fed: 'j_fed', news: 'j_news' }[view];
-    if (intro && !this.said.has(intro)) {
-      this.said.add(intro);
-      this.time.delayedCall(300, () => this.narrate(intro as keyof typeof JIM_LINES));
+    // the narrator speaks once per opening of the market, on whichever page comes first
+    if (!marketVoice.spoken) {
+      const intro = view === 'market' ? this.moodLine(m) : ({ detail: 'j_barnaby', portfolio: 'j_market_open', fed: 'j_fed', news: 'j_news' } as const)[view];
+      if (marketVoice.take()) this.time.delayedCall(300, () => this.narrate(intro));
     }
+  }
+
+  /** Whether the market opened, rose or fell since the last move. */
+  private moodLine(m: MarketState): 'j_market_open' | 'j_market_up' | 'j_market_down' {
+    if (m.day === 0) return 'j_market_open';
+    const avg = NUT_STOCKS.reduce((a, _s, i) => a + (m.history[i].length > 1 ? m.prices[i] / m.history[i][m.history[i].length - 2] - 1 : 0), 0) / NUT_STOCKS.length;
+    return avg >= 0 ? 'j_market_up' : 'j_market_down';
   }
 
   private step(d: number) {
@@ -629,10 +634,7 @@ export class ExchangeScene extends Phaser.Scene {
     const r = session.bondBuy(type);
     if (r === 'ok') {
       audio.sfx('buy');
-      if (!this.said.has('j_bonds')) {
-        this.said.add('j_bonds');
-        this.narrate('j_bonds');
-      }
+      if (marketVoice.take()) this.narrate('j_bonds');
     } else {
       audio.sfx('wrong');
       this.talk(r === 'poor' ? `A bond costs ${BOND_FACE} nuts. Jim needs ${BOND_FACE - session.purse} more.` : r === 'max' ? `Jim already holds ${MAX_BONDS} bonds.` : 'Hmm, that did not work.', null);
