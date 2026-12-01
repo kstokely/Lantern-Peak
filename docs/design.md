@@ -151,7 +151,7 @@ Debug: `__LP.debug.dad(level?, topic?)` selects or creates a Dad profile at that
 - Hats are Jim's hot sauce collection (Chili Beanie, Hot Sauce Cap, Sauce Bottle Hat, Pepper Crown, Golden Sauce), same prices and unlocks.
 - Voice: Jim mode is a wildlife documentary. A very British narrator tells every line (`JIM_LINES`: Jim's moments, Marlow's shop lines and the camp intros), and the bubbles are italic captions. Flavor lines (`JIM_FLAVOR`: the Michigan DNR nuisance rule, beady eyes, the rustling in the attic, beating the morning traffic, hot sauce) play on entering an area now and then, and the DNR one after the first catch. Recordings are public/audio/jim_<id>.mp3; Jim mode never plays Juniper's normal recordings, and a missing file is silent.
 
-**Play:** every present, frost gem, Flurry riddle and odd job opens **Jim Lab** (Dad Lab's terminal bench, tagged C++ or CS), on a separate Jim level that climbs like the Dad level. About half the questions are C++ snippets ("what does this print?"), a quarter are new CS topics, and a quarter reuse Dad mode's general software topics (never radar).
+**Play:** every present, frost gem, Flurry riddle and odd job opens **Jim Lab** (Dad Lab's terminal bench, tagged C++ or CS). Questions are multiple choice: four terminal buttons A-D (click, or press A-D / 1-4), built from each problem's common-mistake distractors; a wrong pick goes dark and can't be picked again, and the third miss shows the worked solution as usual. Jim has a separate Jim level that climbs like the Dad level. About half the questions are C++ snippets ("what does this print?"), a quarter are new CS topics, and a quarter reuse Dad mode's general software topics (never radar).
 
 | Tier | C++ | CS |
 |---|---|---|
