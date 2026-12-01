@@ -1,5 +1,6 @@
 // Hidden Jim mode's Nut-Market: a tiny pretend stock market paid in nuts. Jim is a day trader, so
-// prices take one random step every time he levels up in Jim Lab. Pure functions; session.ts owns the
+// prices take one random step every time he levels up in Jim Lab, and again every MARKET_TICK_MS of
+// play inside a level (a live ticker pops up over the HUD on each move). Pure functions; session.ts owns the
 // state on the profile and the purse moves. Every other profile never sees any of this.
 
 export interface NutStock {
@@ -30,6 +31,8 @@ export const STOCKS_PER_PAGE = 4;
 /** Price points kept per stock for the little chart. */
 export const MARKET_HISTORY = 12;
 export const MAX_SHARES = 99;
+/** Play time inside a level between market moves (on top of the Jim Lab level-up moves). */
+export const MARKET_TICK_MS = 40_000;
 export const MAX_PRICE = 9999;
 
 export interface MarketState {
@@ -95,6 +98,25 @@ export function lastChange(m: MarketState, i: number): number {
   if (h.length < 2) return 0;
   const prev = h[h.length - 2];
   return prev > 0 ? (h[h.length - 1] - prev) / prev : 0;
+}
+
+export interface TickerItem {
+  ticker: string;
+  price: number;
+  /** Change since the previous price point, as a fraction. */
+  change: number;
+}
+
+/** One entry per stock for the live ticker tape. */
+export function tickerItems(m: MarketState): TickerItem[] {
+  return NUT_STOCKS.map((s, i) => ({ ticker: s.ticker, price: m.prices[i], change: lastChange(m, i) }));
+}
+
+/** "TINS 27 \u25b28%" style label: up, down, or flat. */
+export function tickerLabel(it: TickerItem): string {
+  const pct = Math.round(Math.abs(it.change) * 100);
+  const mark = it.change > 0 ? `\u25b2${pct}%` : it.change < 0 ? `\u25bc${pct}%` : '\u2013';
+  return `${it.ticker} ${it.price} ${mark}`;
 }
 
 /** What all held shares are worth right now. */

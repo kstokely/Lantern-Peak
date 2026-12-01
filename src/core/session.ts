@@ -17,7 +17,7 @@ import type { ToolId } from '../art/keys';
 import { heroUnlocked, unlockedHeroes } from './heroes';
 import { effectiveDadLevel, effectiveLevel, recordDadResult, recordResult } from '../math/adaptive';
 import { getProfile, MAX_PURSE, persist, save } from './save';
-import { MAX_SHARES, MarketState, newMarket, tickMarket } from './nutMarket';
+import { MARKET_TICK_MS, MAX_SHARES, MarketState, newMarket, tickMarket } from './nutMarket';
 import { HAT_ITEMS, StoreItem, campLit, storeItem, storeItemsFor } from './store';
 
 /** Gems earned per thing (design.md "Gems are money"). */
@@ -186,7 +186,34 @@ class Session {
     if (!m) return null;
     tickMarket(m, this.profile!.id);
     this.changed();
+    this.marketListeners.forEach((f) => {
+      try {
+        f(m);
+      } catch {
+        /* a listener from a stopped scene must never break the game */
+      }
+    });
     return m;
+  }
+
+  private marketListeners = new Set<(m: MarketState) => void>();
+  /** Play time inside levels since the last in-level market move (not saved: a reload starts fresh). */
+  private marketPlayMs = 0;
+
+  /** Called on every market move (level-up or in-level); returns an unsubscribe function. */
+  onMarketTick(fn: (m: MarketState) => void) {
+    this.marketListeners.add(fn);
+    return () => this.marketListeners.delete(fn);
+  }
+
+  /** Counts play time inside a level; the market moves every MARKET_TICK_MS. True when it moved. */
+  marketPlay(ms: number): boolean {
+    if (!this.market || !(ms > 0)) return false;
+    this.marketPlayMs += ms;
+    if (this.marketPlayMs < MARKET_TICK_MS) return false;
+    this.marketPlayMs = 0;
+    this.marketTick();
+    return true;
   }
 
   /** Buy one share of stock i at today's price. */
