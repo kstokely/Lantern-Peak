@@ -192,7 +192,7 @@ export class WardrobeScene extends Phaser.Scene {
   private options: Phaser.GameObjects.GameObject[] = [];
 
   private tabs() {
-    const labels: [Tab, string][] = [['colour', 'Colour'], ['hat', 'Hat'], ['friend', 'Friend']];
+    const labels: [Tab, string][] = [['colour', 'Colour'], ['hat', session.jimMode ? 'Sauce' : 'Hat'], ['friend', 'Friend']];
     this.tabButtons = labels.map(([t, l], i) => {
       const b = makeButton(this, 640 + i * 238, 590, 226, 88, l, () => {
         this.tab = t;
@@ -250,10 +250,10 @@ export class WardrobeScene extends Phaser.Scene {
           session.wearHat(h);
           keep();
         });
-        if (h < 0) this.options.push(addText(this, x, y, 'No hat', 36));
+        if (h < 0) this.options.push(addText(this, x, y, session.jimMode ? 'None' : 'No hat', 36));
         else this.options.push(this.add.image(x, y, hatKey(h)).setDisplaySize(96, 96));
       });
-      if (p.hats.length === 0) this.options.push(addText(this, 1000, 705, 'Hats come from\nMarlow’s shop', 36, { align: 'center' }));
+      if (p.hats.length === 0) this.options.push(addText(this, 1000, 705, session.jimMode ? 'Hot sauces come\nfrom Marlow’s shop' : 'Hats come from\nMarlow’s shop', 36, { align: 'center' }));
     } else {
       const kinds = [-1, ...Array.from({ length: NUM_FLURRIES }, (_, k) => k).filter((k) => p.flurries[k])];
       kinds.forEach((k, i) => {

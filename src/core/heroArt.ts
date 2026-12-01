@@ -87,7 +87,9 @@ export function addHeroSprite(scene: Phaser.Scene, x: number, y: number, hero: H
 
 /** Hat placement for a hero's frame (relative to the feet origin, facing right). */
 export function heroHat(scene: Phaser.Scene, hero: HeroId, scarf: number, frame: number): { dx: number; dy: number; rot: number; scale: number } {
-  if (usesOwnSheet(scene, hero, scarf) && hero !== 'juniper' && typeof real.heroHatAnchor === 'function') {
+  // Juniper's slot goes through the art module too, so the Jim theme can place hats on Jim's head
+  // (in the normal theme it returns juniperHatAnchor unchanged)
+  if (typeof real.heroHatAnchor === 'function' && (hero === 'juniper' || usesOwnSheet(scene, hero, scarf))) {
     const a = real.heroHatAnchor(hero, frame);
     return { dx: a.dx, dy: a.dy, rot: a.rot, scale: a.scale ?? 1 };
   }

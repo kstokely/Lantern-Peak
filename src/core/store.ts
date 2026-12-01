@@ -42,6 +42,17 @@ export const HAT_ITEMS: HatItem[] = [
   { index: 4, name: 'Star Band', price: 60, litCamp: 4 },
 ];
 
+/** Hidden Jim mode: the hat shelf is Jim's hot sauce collection (same slots, prices and unlocks). */
+export const JIM_HAT_ITEMS: HatItem[] = HAT_ITEMS.map((h, i) => ({
+  ...h,
+  name: ['Chili Beanie', 'Hot Sauce Cap', 'Sauce Bottle Hat', 'Pepper Crown', 'Golden Sauce'][i],
+}));
+
+/** The hat shelf for this profile. */
+export function hatItemsFor(jimMode: boolean): HatItem[] {
+  return jimMode ? JIM_HAT_ITEMS : HAT_ITEMS;
+}
+
 /**
  * Hidden Jim mode's catalogue: the same shelf, retold for a squirrel-infested house. The Chime Bell is
  * replaced by the Squirrel Trap (squirrels can only be caught once it is bought) and a few names change.

@@ -223,7 +223,9 @@ export class HudScene extends Phaser.Scene {
     this.bubble?.destroy();
     this.bubbleTimer?.remove();
     const c = this.add.container(this.anchor.x, this.anchor.y).setDepth(40);
-    const t = this.add.text(0, 0, text, textStyle(38, { color: '#1d1a3a', stroke: '#fff8ea', strokeThickness: 2, wordWrap: { width: text.length > 70 ? 700 : 520 } })).setOrigin(0.5, 1);
+    // Jim mode is narrated (a wildlife documentary), so its bubbles read as italic captions
+    const narrated = session.jimMode && !!voice;
+    const t = this.add.text(0, 0, text, textStyle(38, { color: '#1d1a3a', stroke: '#fff8ea', strokeThickness: 2, fontStyle: narrated ? 'bold italic' : 'bold', wordWrap: { width: text.length > 70 ? 700 : 520 } })).setOrigin(0.5, 1);
     const w = t.width + 50;
     const h = t.height + 30;
     const g = this.add.graphics();

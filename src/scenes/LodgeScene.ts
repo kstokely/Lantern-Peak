@@ -9,7 +9,7 @@ import { LODGE_SHELVES, ensureFlurrySilhouette } from '../art';
 import { GEMS_PER_ZONE, NUM_FLURRIES, NUM_ZONES } from '../types';
 import { session } from '../core/session';
 import { audio } from '../core/audio';
-import { HAT_ITEMS } from '../core/store';
+import { hatItemsFor } from '../core/store';
 import { addPanel, addText, makeButton, makeIconButton, makeMuteButton, textStyle } from '../core/ui';
 import { heartTexture } from './world/Trail';
 
@@ -81,11 +81,11 @@ export class LodgeScene extends Phaser.Scene {
       addText(this, sh.x0 + 190, sh.y + 62, `Camp ${z + 1}`, 36);
     }
     const hs = LODGE_SHELVES[5];
-    HAT_ITEMS.forEach((h, i) => {
+    hatItemsFor(session.jimMode).forEach((h, i) => {
       const img = this.add.image(hs.x0 + 30 + i * 57, hs.y - 28, hatKey(h.index)).setDisplaySize(54, 54).setDepth(2);
       if (!p.hats.includes(h.index)) img.setTintFill(DIM).setAlpha(0.4);
     });
-    addText(this, hs.x0 + 145, hs.y + 62, 'Hats', 36);
+    addText(this, hs.x0 + 145, hs.y + 62, session.jimMode ? 'Hot sauces' : 'Hats', 36);
   }
 
   /** Tap a befriended Flurry: "Follow me" / "Stay here". */

@@ -147,7 +147,9 @@ Debug: `__LP.debug.dad(level?, topic?)` selects or creates a Dad profile at that
 - Gems are nuts (acorn, walnut, hazelnut, peanut, pecan, golden acorn), loose gems are acorns, the purse is a nut sack, presents are kraft paper with an acorn print, and the stall and shop show nut jars.
 - The ten Flurries are squirrels (Nutmeg, Hazel, Chestnut, Pecan, Cashew, Acorn, Walnut, Peanut, Almond, Pistachio). Catching one needs the **Squirrel Trap** (Marlow, 60 nuts), which takes the Chime Bell's slot; the Flurry Lodge is the Squirrel Shed.
 - Shop items are renamed (Coffee Mug, Spring Sneakers, Flashlight, Running Shoes, Nut Magnet, Peanut Butter Bait, House Blueprints, Grippy Slippers). Every other on-screen line is rewritten by `themeText` (src/core/jimText.ts).
-- Voice: Jim and Marlow have their own lines (`JIM_LINES`), played from public/audio/jim_<id>.mp3 when present. Jim mode never plays Juniper's normal recordings; a missing Jim file is silent.
+- Bluster is a flying squirrel in full glide, and the helper cloud is a friendly flying squirrel Jim rides.
+- Hats are Jim's hot sauce collection (Chili Beanie, Hot Sauce Cap, Sauce Bottle Hat, Pepper Crown, Golden Sauce), same prices and unlocks.
+- Voice: Jim mode is a wildlife documentary. A very British narrator tells every line (`JIM_LINES`: Jim's moments, Marlow's shop lines and the camp intros), and the bubbles are italic captions. Flavor lines (`JIM_FLAVOR`: the Michigan DNR nuisance rule, beady eyes, the rustling in the attic, beating the morning traffic, hot sauce) play on entering an area now and then, and the DNR one after the first catch. Recordings are public/audio/jim_<id>.mp3; Jim mode never plays Juniper's normal recordings, and a missing file is silent.
 
 **Play:** every present, frost gem, Flurry riddle and odd job opens **Jim Lab** (Dad Lab's terminal bench, tagged C++ or CS), on a separate Jim level that climbs like the Dad level. About half the questions are C++ snippets ("what does this print?"), a quarter are new CS topics, and a quarter reuse Dad mode's general software topics (never radar).
 
