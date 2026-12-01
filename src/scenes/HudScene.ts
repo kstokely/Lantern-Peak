@@ -10,6 +10,7 @@ import { controls } from '../core/controls';
 import type { HeroId } from '../art/keys';
 import { heroPortrait } from '../core/heroArt';
 import { addPanel, addText, makeIconButton, makeMuteButton, starBurst, textStyle } from '../core/ui';
+import { tickerItems, tickerLabel } from '../core/nutMarket';
 
 export const HUD_TOP = GAME_H - HUD_H; // 840
 /** World taps above this line belong to the pack bar. */
@@ -39,6 +40,9 @@ export class HudScene extends Phaser.Scene {
   private bubble: Phaser.GameObjects.Container | null = null;
   private bubbleTimer: Phaser.Time.TimerEvent | null = null;
   private anchor = { x: 640, y: 400 };
+  /** Jim mode: the live Nut-Market ticker tape currently on screen (and whether one waits for a resume). */
+  private tickerObjs: Phaser.GameObjects.GameObject[] = [];
+  private tickerPending = false;
   /** Set by the World: called when the hint button is tapped. */
   onHint: (() => void) | null = null;
   /** Set by the World: called when the bell button is tapped. */
@@ -57,6 +61,8 @@ export class HudScene extends Phaser.Scene {
     this.toolIcons = [];
     this.toolSig = '';
     this.bell = null;
+    this.tickerObjs = [];
+    this.tickerPending = false;
   }
 
   create() {
@@ -93,8 +99,21 @@ export class HudScene extends Phaser.Scene {
 
     this.refresh(false);
     const unsub = session.onChange(() => this.refresh(true));
+    // Jim mode: a live ticker pops up on every Nut-Market move (held back while the HUD is paused)
+    const unsubMarket = session.onMarketTick(() => {
+      if (this.sys.isActive()) this.showTicker();
+      else this.tickerPending = true;
+    });
+    const onResume = () => {
+      if (!this.tickerPending) return;
+      this.tickerPending = false;
+      this.time.delayedCall(400, () => this.showTicker());
+    };
+    this.events.on(Phaser.Scenes.Events.RESUME, onResume);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       unsub();
+      unsubMarket();
+      this.events.off(Phaser.Scenes.Events.RESUME, onResume);
       controls.reset();
     });
   }
@@ -185,6 +204,62 @@ export class HudScene extends Phaser.Scene {
         this.refresh(true);
       },
     });
+  }
+
+  /** Jim mode: a stock-ticker tape under the pack bar, scrolling every Nut-Market price once. */
+  showTicker() {
+    const m = session.market;
+    if (!m) return;
+    this.tickerObjs.forEach((o) => o.destroy());
+    this.tickerObjs = [];
+    const y = 176;
+    const h = 56;
+    const left = 146;
+    const width = 860;
+    const tapeX = 352;
+    const bg = this.add.graphics().setDepth(45);
+    bg.fillStyle(0x1d1a3a, 0.9).fillRoundedRect(left, y - h / 2, width, h, 18);
+    bg.lineStyle(3, 0xffc93c, 0.9).strokeRoundedRect(left, y - h / 2, width, h, 18);
+    const label = this.add.text(left + 18, y, 'NUT-MARKET', textStyle(26, { color: '#ffc93c' })).setOrigin(0, 0.5).setDepth(46);
+    // the tape: one text per stock, green up, red down, cream flat; clipped to the bar
+    const tape = this.add.container(left + width, y).setDepth(46);
+    let x = 0;
+    for (const it of tickerItems(m)) {
+      const color = it.change > 0 ? '#a8f0b4' : it.change < 0 ? '#ffb4a8' : '#fff8ea';
+      const t = this.add.text(x, 0, tickerLabel(it), textStyle(28, { color })).setOrigin(0, 0.5);
+      tape.add(t);
+      x += t.width + 44;
+    }
+    const maskG = this.make.graphics({}, false);
+    maskG.fillStyle(0xffffff).fillRect(tapeX, y - h / 2, left + width - tapeX - 12, h);
+    const mask = maskG.createGeometryMask();
+    tape.setMask(mask);
+    const all = [bg, label, tape];
+    this.tickerObjs = [...all, maskG];
+    all.forEach((o) => o.setAlpha(0));
+    this.tweens.add({ targets: all, alpha: 1, duration: 250 });
+    // scroll from the right edge until the last stock has passed the label
+    const travel = left + width - tapeX + x;
+    const duration = (travel / 190) * 1000;
+    this.tweens.add({
+      targets: tape,
+      x: tapeX - x,
+      duration,
+      onComplete: () => {
+        this.tweens.add({
+          targets: all,
+          alpha: 0,
+          duration: 300,
+          onComplete: () => {
+            if (this.tickerObjs[0] !== bg) return;
+            this.tickerObjs.forEach((o) => o.destroy());
+            this.tickerObjs = [];
+            mask.destroy();
+          },
+        });
+      },
+    });
+    audio.sfx('tick');
   }
 
   /** Big celebratory toast (a hero was unlocked): panel, optional hero portrait, stars. */
