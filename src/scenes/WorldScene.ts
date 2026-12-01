@@ -29,7 +29,7 @@ import { debugRefs, DebugWorld } from '../core/debug';
 import { LINES, LineId } from '../core/lines';
 import { addSnow, confetti, starBurst, wobble } from '../core/ui';
 import { AreaLayout, FALL_Y, GROUND_Y, WORLD_BOTTOM, areaLayout, worldTop } from './zones';
-import { HUD_TOP, HudScene, PACK_BOTTOM } from './HudScene';
+import { HUD_TOP, HudScene, MARKET_BTN, PACK_BOTTOM } from './HudScene';
 import { Door, DoorSet } from './world/Doors';
 import { LooseGemField } from './world/LooseGems';
 import { Flurry, FlurryField } from './world/Flurries';
@@ -330,6 +330,7 @@ export class WorldScene extends Phaser.Scene implements DebugWorld {
     this.scene.launch('Hud', { zone: this.zone, area: this.area });
     this.hud = this.scene.get('Hud') as HudScene;
     this.hud.onHint = () => this.giveHint();
+    this.hud.onMarket = (view, asset) => this.openExchange(view, asset);
     this.hud.onBell = () => this.ringBell();
     this.lastActive = -1; // set on the first update (the scene clock is not valid yet in create)
     this.glowSeen = session.has('glowLantern');
@@ -698,6 +699,7 @@ export class WorldScene extends Phaser.Scene implements DebugWorld {
     this.input.topOnly = false;
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (this.busy || this.leaving || p.y >= HUD_TOP || p.y < PACK_BOTTOM) return;
+      if (session.jimMode && Math.hypot(p.x - MARKET_BTN.x, p.y - MARKET_BTN.y) < MARKET_BTN.r) return;
       this.activity();
       this.pending = null;
       if (this.oddJobBtn && over.includes(this.oddJobBtn.face)) return;
@@ -847,6 +849,36 @@ export class WorldScene extends Phaser.Scene implements DebugWorld {
       },
     });
     this.scene.bringToTop('Store');
+  }
+
+  /** Jim mode: a Nut Exchange page over the paused world (the HUD's Nut-Market button or a news banner). */
+  openExchange(view: 'market' | 'detail' | 'news' = 'market', asset = 0): string {
+    if (this.busy || this.leaving || !session.market) return 'busy';
+    this.pending = null;
+    this.hasTarget = false;
+    this.heldPointer = null;
+    this.body.setVelocityX(0);
+    this.busy = true;
+    controls.reset();
+    audio.sfx('click');
+    this.scene.pause();
+    this.scene.pause('Hud');
+    this.scene.launch('Exchange', {
+      view,
+      asset,
+      onClose: () => {
+        this.scene.resume();
+        this.scene.resume('Hud');
+        controls.reset();
+        this.input.keyboard?.resetKeys();
+        this.busy = false;
+        this.lastActive = -1;
+        this.onSessionChange();
+        this.hud.refresh(false);
+      },
+    });
+    this.scene.bringToTop('Exchange');
+    return view;
   }
 
   private runPending() {

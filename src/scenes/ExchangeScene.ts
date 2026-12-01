@@ -17,7 +17,7 @@ import {
   outlookLabel, portfolioBreakdown, quarterLabel, storyTargets, NEWS_STORIES,
 } from '../core/nutMarket';
 
-export type ExchangeView = 'detail' | 'portfolio' | 'fed' | 'news';
+export type ExchangeView = 'market' | 'detail' | 'portfolio' | 'fed' | 'news';
 
 const INK = '#1d1a3a';
 const SUB = '#4a4368';
@@ -70,6 +70,7 @@ export class ExchangeScene extends Phaser.Scene {
     this.bubble = null;
     this.closing = false;
     this.said = new Set();
+    this.page = 0;
   }
 
   create() {
@@ -104,14 +105,15 @@ export class ExchangeScene extends Phaser.Scene {
     this.objs.forEach((o) => o.destroy());
     this.objs = [];
     const m = session.market!;
-    if (view === 'detail') this.detail(m, this.asset);
+    if (view === 'market') this.marketList(m);
+    else if (view === 'detail') this.detail(m, this.asset);
     else if (view === 'portfolio') this.portfolio(m);
     else if (view === 'fed') this.fedPage(m);
     else this.newsPage(m);
     this.nav();
     this.purseText.setText(String(session.purse));
     // the narrator introduces each page once per visit
-    const intro = { detail: 'j_barnaby', portfolio: null, fed: 'j_fed', news: 'j_news' }[view];
+    const intro = { market: null, detail: 'j_barnaby', portfolio: null, fed: 'j_fed', news: 'j_news' }[view];
     if (intro && !this.said.has(intro)) {
       this.said.add(intro);
       this.time.delayedCall(300, () => this.narrate(intro as keyof typeof JIM_LINES));
@@ -229,18 +231,101 @@ export class ExchangeScene extends Phaser.Scene {
 
   private nav() {
     const y = 905;
-    const tabs: [ExchangeView | 'market', string][] = [['market', 'Market'], ['portfolio', 'Portfolio'], ['fed', 'Fed & Bonds'], ['news', 'News']];
-    const x0 = this.viewName === 'detail' ? 610 : 300;
-    const w = this.viewName === 'detail' ? 158 : 210;
+    const tabs: [ExchangeView, string][] = [['market', 'Market'], ['portfolio', 'Portfolio'], ['fed', 'Fed & Bonds'], ['news', 'News']];
+    const x0 = this.viewName === 'detail' ? 610 : this.viewName === 'market' ? 400 : 300;
+    const w = this.viewName === 'detail' ? 158 : this.viewName === 'market' ? 200 : 210;
     tabs.forEach(([v, s], k) => {
       const active = v === this.viewName;
       const b = this.button(x0 + k * (w + 10), y, w, 92, s, () => {
         audio.sfx('click');
-        if (v === 'market') this.close();
-        else this.show(v);
+        this.show(v);
       }, 26, active ? 0xffc93c : 0xb8a0d8);
       b.root.setScale(active ? 1.04 : 0.96);
     });
+  }
+
+  // ---------- every listing at a glance (the always-on Nut-Market)
+
+  private page = 0;
+
+  private marketList(m: MarketState) {
+    const per = 6;
+    const pages = Math.ceil(ASSET_COUNT / per);
+    this.page = Math.max(0, Math.min(pages - 1, this.page));
+    this.label(500, 70, 'Nut-Market', 46, '#fff8ea', 0.5);
+    this.label(500, 112, `Day ${m.day} · Nut Rate ${m.rate.toFixed(2)}% · Outlook ${outlookLabel(m.outlook)}`, 22, '#cfc6ff', 0.5, 600);
+    const latest = m.news[m.news.length - 1];
+    if (latest && m.day - latest.day <= 3) {
+      const g = this.keep(this.add.graphics());
+      g.fillStyle(latest.pct >= 0 ? 0x2f8f57 : 0xd8352a, 1).fillRoundedRect(40, 140, 1200, 48, 14);
+      this.label(60, 164, `BREAKING (day ${latest.day}): ${newsHeadline(latest)}`, 22, '#fff8ea', 0, 1160);
+      const z = this.keep(this.add.zone(640, 164, 1200, 48).setInteractive({ useHandCursor: true }));
+      z.on('pointerup', () => this.show('news'));
+    }
+    const first = this.page * per;
+    for (let r = 0; r < per && first + r < ASSET_COUNT; r++) {
+      const i = first + r;
+      const a = NUT_ASSETS[i];
+      const y = 250 + r * 100;
+      const g = this.keep(this.add.graphics());
+      g.fillStyle(0x000000, 0.3).fillRoundedRect(46, y - 40, 1190, 88, 18);
+      g.fillStyle(0xfff8ea, 1).fillRoundedRect(40, y - 46, 1190, 88, 18);
+      g.lineStyle(4, 0x1d1a3a, 1).strokeRoundedRect(40, y - 46, 1190, 88, 18);
+      const [ik, ifr] = assetIcon(i);
+      this.keep(this.add.image(90, y - 2, ik, ifr).setDisplaySize(68, 68));
+      this.txt(140, y - 20, `${a.ticker} ›`, 30);
+      this.txt(140, y + 16, a.name, 20, SUB, 0, 300);
+      this.txt(470, y - 18, String(m.prices[i]), 34, '#b8860b');
+      const ch = m.history[i].length < 2 ? 0 : (m.prices[i] - m.history[i][m.history[i].length - 2]) / m.history[i][m.history[i].length - 2];
+      this.txt(470, y + 18, m.history[i].length < 2 ? 'new' : `${ch > 0 ? '▲' : ch < 0 ? '▼' : ''} ${pct(ch, 1)}`, 20, colourOf(ch));
+      // a sparkline of the last 20 days
+      const h = m.history[i].slice(-20);
+      const lo = Math.min(...h);
+      const hi = Math.max(...h);
+      const sp = this.keep(this.add.graphics());
+      sp.fillStyle(0xe9e1cf, 1).fillRoundedRect(590, y - 34, 200, 64, 10);
+      sp.lineStyle(4, h[h.length - 1] > h[0] ? 0x2f8f57 : h[h.length - 1] < h[0] ? 0xd8352a : 0x6d6690, 1);
+      sp.beginPath();
+      h.forEach((v, k) => {
+        const px = h.length === 1 ? 600 : 600 + (k / (h.length - 1)) * 180;
+        const py = hi === lo ? y - 2 : y + 22 - ((v - lo) / (hi - lo)) * 48;
+        if (k === 0) sp.moveTo(px, py);
+        else sp.lineTo(px, py);
+      });
+      if (h.length === 1) sp.lineTo(780, y - 2);
+      sp.strokePath();
+      const own = m.shares[i];
+      this.txt(812, y - 18, `Own ${own}`, 26);
+      if (own > 0) {
+        const pl = own * m.prices[i] - m.cost[i];
+        this.txt(812, y + 18, sign(pl), 20, colourOf(pl));
+      }
+      const z = this.keep(this.add.zone(470, y - 2, 860, 88).setInteractive({ useHandCursor: true }));
+      z.on('pointerup', () => this.show('detail', i));
+      this.button(1030, y - 2, 104, 70, 'Buy', () => this.listTrade(i, 'buy'), 26, 0x8fd18a);
+      this.button(1146, y - 2, 104, 70, 'Sell', () => this.listTrade(i, 'sell'), 26, own > 0 ? 0xffc93c : 0xb8a0d8);
+    }
+    this.button(130, 905, 200, 92, `Page ${this.page + 1}/${pages} ▶`, () => {
+      audio.sfx('click');
+      this.page = (this.page + 1) % pages;
+      this.show('market');
+    }, 24, 0xb8a0d8);
+  }
+
+  /** Buy or sell one share from the market list. */
+  listTrade(i: number, kind: 'buy' | 'sell'): string {
+    const r = kind === 'buy' ? session.marketBuy(i) : session.marketSell(i);
+    const a = NUT_ASSETS[i];
+    if (r === 'ok') audio.sfx(kind === 'buy' ? 'buy' : 'loose_gem');
+    else {
+      audio.sfx('wrong');
+      const m = session.market!;
+      if (r === 'poor') this.talk(`One ${a.ticker} share costs ${m.prices[i]} nuts. Jim needs ${m.prices[i] - session.purse} more.`, null);
+      else if (r === 'max') this.talk(`That's all the ${a.ticker} the exchange will sell Jim!`, null);
+      else this.talk(`Jim has no ${a.ticker} shares to sell.`, null);
+    }
+    this.show('market');
+    return r;
   }
 
   // ---------- one listing's page
