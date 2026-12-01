@@ -17,7 +17,7 @@ import type { ToolId } from '../art/keys';
 import { heroUnlocked, unlockedHeroes } from './heroes';
 import { effectiveDadLevel, effectiveLevel, recordDadResult, recordResult } from '../math/adaptive';
 import { getProfile, MAX_PURSE, persist, save } from './save';
-import { MARKET_TICK_MS, MAX_SHARES, MarketState, newMarket, tickMarket } from './nutMarket';
+import { BOND_FACE, BOND_TYPES, MARKET_TICK_MS, MAX_BONDS, MAX_SHARES, MarketEvent, MarketState, addBond, newMarket, realize, tickMarket } from './nutMarket';
 import { HAT_ITEMS, StoreItem, campLit, storeItem, storeItemsFor } from './store';
 
 /** Gems earned per thing (design.md "Gems are money"). */
@@ -164,8 +164,9 @@ class Session {
       p.stats.firstTry++;
       p.purse = Math.min(MAX_PURSE, p.purse + EARN.round);
     }
-    // Jim is a day trader: the Nut-Market takes one random step on every level-up
-    if (change === 1) this.marketTick();
+    // Jim is a day trader: the Nut-Market takes one random step on every level-up, and the end of a
+    // level is when the Federal Nut Reserve reports
+    if (change === 1) this.marketTick({ fed: true });
     this.changed();
     return change;
   }
@@ -180,28 +181,29 @@ class Session {
     return p.market;
   }
 
-  /** One trading day: every price moves (deterministic per profile and day). */
-  marketTick(): MarketState | null {
+  /** One trading day: every price moves (deterministic per profile and day); bonds that are due pay out. */
+  marketTick(opts: { fed?: boolean } = {}): MarketEvent | null {
     const m = this.market;
     if (!m) return null;
-    tickMarket(m, this.profile!.id);
+    const ev = tickMarket(m, this.profile!.id, opts);
+    if (ev.matured > 0) this.earn(ev.matured);
     this.changed();
     this.marketListeners.forEach((f) => {
       try {
-        f(m);
+        f(m, ev);
       } catch {
         /* a listener from a stopped scene must never break the game */
       }
     });
-    return m;
+    return ev;
   }
 
-  private marketListeners = new Set<(m: MarketState) => void>();
+  private marketListeners = new Set<(m: MarketState, ev: MarketEvent) => void>();
   /** Play time inside levels since the last in-level market move (not saved: a reload starts fresh). */
   private marketPlayMs = 0;
 
   /** Called on every market move (level-up or in-level); returns an unsubscribe function. */
-  onMarketTick(fn: (m: MarketState) => void) {
+  onMarketTick(fn: (m: MarketState, ev: MarketEvent) => void) {
     this.marketListeners.add(fn);
     return () => this.marketListeners.delete(fn);
   }
@@ -233,10 +235,31 @@ class Session {
   marketSell(i: number): 'ok' | 'none' {
     const m = this.market;
     if (!m || !(i >= 0 && i < m.prices.length) || m.shares[i] <= 0) return 'none';
-    m.cost[i] -= Math.round(m.cost[i] / m.shares[i]);
+    m.cost[i] -= realize(m, i, m.prices[i]);
     m.shares[i]--;
     if (m.shares[i] === 0) m.cost[i] = 0;
     this.earn(m.prices[i]);
+    this.changed();
+    return 'ok';
+  }
+
+  /** Buy one nut bond of this type (BOND_FACE nuts) at today's yield. */
+  bondBuy(type: number): 'ok' | 'poor' | 'max' | 'none' {
+    const m = this.market;
+    if (!m || !BOND_TYPES[type]) return 'none';
+    if (m.bonds.length >= MAX_BONDS) return 'max';
+    if (!this.spend(BOND_FACE)) return 'poor';
+    addBond(m, type);
+    this.changed();
+    return 'ok';
+  }
+
+  /** Cash a bond in before it matures: the nuts come back, the interest does not. */
+  bondCashOut(k: number): 'ok' | 'none' {
+    const m = this.market;
+    if (!m || !(k >= 0 && k < m.bonds.length)) return 'none';
+    m.bonds.splice(k, 1);
+    this.earn(BOND_FACE);
     this.changed();
     return 'ok';
   }
@@ -373,8 +396,11 @@ class Session {
   deliver(zone: number) {
     const p = this.profile;
     if (!p) return;
-    if (!p.zones[zone].delivered) p.purse = Math.min(MAX_PURSE, p.purse + EARN.camp);
+    const first = !p.zones[zone].delivered;
+    if (first) p.purse = Math.min(MAX_PURSE, p.purse + EARN.camp);
     p.zones[zone].delivered = true;
+    // Jim mode: clearing a level is a trading day with a Federal Nut Reserve report
+    if (first && this.jimMode) this.marketTick({ fed: true });
     if (zone + 1 < NUM_ZONES) p.unlockedZone = Math.max(p.unlockedZone, zone + 1);
     this.changed();
   }

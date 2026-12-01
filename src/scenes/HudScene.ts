@@ -10,7 +10,8 @@ import { controls } from '../core/controls';
 import type { HeroId } from '../art/keys';
 import { heroPortrait } from '../core/heroArt';
 import { addPanel, addText, makeIconButton, makeMuteButton, starBurst, textStyle } from '../core/ui';
-import { tickerItems, tickerLabel } from '../core/nutMarket';
+import { FED_CHAIR, MarketEvent, NUT_STOCKS, fedAction, fedHeadline, fedQuote, newsHeadline, outlookLabel, storyTargets, NEWS_STORIES, tickerItems, tickerLabel } from '../core/nutMarket';
+import { JIM_EXCHANGE_CAST } from '../art/jim';
 
 export const HUD_TOP = GAME_H - HUD_H; // 840
 /** World taps above this line belong to the pack bar. */
@@ -43,6 +44,10 @@ export class HudScene extends Phaser.Scene {
   /** Jim mode: the live Nut-Market ticker tape currently on screen (and whether one waits for a resume). */
   private tickerObjs: Phaser.GameObjects.GameObject[] = [];
   private tickerPending = false;
+  /** Breaking news and a Fed report that arrived while the HUD was paused, shown on resume. */
+  private pendingEvent: MarketEvent | null = null;
+  private newsObjs: Phaser.GameObjects.GameObject[] = [];
+  private fedObj: Phaser.GameObjects.Container | null = null;
   /** Set by the World: called when the hint button is tapped. */
   onHint: (() => void) | null = null;
   /** Set by the World: called when the bell button is tapped. */
@@ -100,14 +105,25 @@ export class HudScene extends Phaser.Scene {
     this.refresh(false);
     const unsub = session.onChange(() => this.refresh(true));
     // Jim mode: a live ticker pops up on every Nut-Market move (held back while the HUD is paused)
-    const unsubMarket = session.onMarketTick(() => {
-      if (this.sys.isActive()) this.showTicker();
-      else this.tickerPending = true;
+    const unsubMarket = session.onMarketTick((_m, ev) => {
+      if (this.sys.isActive()) {
+        this.showTicker();
+        this.showMarketEvent(ev);
+      } else {
+        this.tickerPending = true;
+        const p = this.pendingEvent;
+        this.pendingEvent = p ? { ...ev, news: [...p.news, ...ev.news], fed: ev.fed ?? p.fed } : ev;
+      }
     });
     const onResume = () => {
       if (!this.tickerPending) return;
       this.tickerPending = false;
-      this.time.delayedCall(400, () => this.showTicker());
+      const ev = this.pendingEvent;
+      this.pendingEvent = null;
+      this.time.delayedCall(400, () => {
+        this.showTicker();
+        if (ev) this.showMarketEvent(ev);
+      });
     };
     this.events.on(Phaser.Scenes.Events.RESUME, onResume);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -260,6 +276,81 @@ export class HudScene extends Phaser.Scene {
       },
     });
     audio.sfx('tick');
+  }
+
+  /** Jim mode: a breaking-news banner and/or the Federal Nut Reserve's report card for one market move. */
+  showMarketEvent(ev: MarketEvent) {
+    const n = ev.news[ev.news.length - 1];
+    if (n) this.showNews(n.t, n.pct);
+    if (ev.fed) this.time.delayedCall(n ? 5200 : 300, () => this.showFed(ev.fed!));
+  }
+
+  /** A red BREAKING NEWS banner under the ticker tape for a few seconds. */
+  showNews(t: number, pctMove: number) {
+    this.newsObjs.forEach((o) => o.destroy());
+    const story = NEWS_STORIES[t];
+    if (!story) return;
+    const y = 262;
+    const good = pctMove >= 0;
+    const g = this.add.graphics().setDepth(47);
+    g.fillStyle(0x1d1a3a, 0.94).fillRoundedRect(146, y - 52, 860, 104, 18);
+    g.fillStyle(0xd8352a, 1).fillRoundedRect(146, y - 52, 220, 104, { tl: 18, bl: 18, tr: 0, br: 0 });
+    g.lineStyle(3, 0xffc93c, 0.9).strokeRoundedRect(146, y - 52, 860, 104, 18);
+    const tag = this.add.text(256, y - 14, 'BREAKING\nNEWS', textStyle(28, { color: '#fff8ea', align: 'center' })).setOrigin(0.5).setDepth(48);
+    const tg = storyTargets(story);
+    const tickers = tg.length === NUT_STOCKS.length ? 'Whole market' : tg.length > 4 ? `${tg.length} stocks` : tg.map((i) => NUT_STOCKS[i].ticker).join(' ');
+    const mv = this.add.text(256, y + 34, `${tickers} ${good ? '\u25b2' : '\u25bc'}${Math.abs(pctMove)}%`, textStyle(18, { color: good ? '#a8f0b4' : '#ffe0d8' })).setOrigin(0.5).setDepth(48);
+    if (mv.width > 200) mv.setScale(200 / mv.width);
+    const head = this.add
+      .text(384, y, newsHeadline({ day: 0, t, pct: pctMove }), textStyle(26, { color: good ? '#d8ffe0' : '#ffe0d8', align: 'left', wordWrap: { width: 600, useAdvancedWrap: true } }))
+      .setOrigin(0, 0.5)
+      .setDepth(48);
+    if (head.height > 96) head.setScale(96 / head.height);
+    const all = [g, tag, mv, head];
+    this.newsObjs = all;
+    all.forEach((o) => o.setAlpha(0));
+    this.tweens.add({ targets: all, alpha: 1, duration: 220 });
+    this.tweens.add({ targets: tag, scale: 1.08, duration: 380, yoyo: true, repeat: 3 });
+    audio.sfx('bell');
+    this.time.delayedCall(5000, () => {
+      if (this.newsObjs[0] !== g) return;
+      this.tweens.add({ targets: all, alpha: 0, duration: 300, onComplete: () => all.forEach((o) => o.destroy()) });
+    });
+  }
+
+  /** The Federal Nut Reserve's report at the end of a level: the new Nut Rate, the chair's words, the outlook. */
+  showFed(rep: import('../core/nutMarket').FedReport) {
+    this.fedObj?.destroy();
+    const c = this.add.container(GAME_W / 2, 486).setDepth(72);
+    const w = 960;
+    const h = 320;
+    const g = this.add.graphics();
+    g.fillStyle(0x000000, 0.35).fillRoundedRect(-w / 2 + 8, -h / 2 + 10, w, h, 30);
+    g.fillStyle(0xfff8ea, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 30);
+    g.lineStyle(8, 0xc89a2a, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 30);
+    g.fillStyle(0x6b2f4a, 1).fillRoundedRect(-w / 2, -h / 2, w, 56, { tl: 30, tr: 30, bl: 0, br: 0 });
+    const chair = this.add.image(-w / 2 + 120, h / 2 - 6, JIM_EXCHANGE_CAST, 2).setOrigin(0.5, 1).setScale(0.88);
+    const title = this.add.text(70, -h / 2 + 28, 'FEDERAL NUT RESERVE REPORT', textStyle(30, { color: '#ffd76a' })).setOrigin(0.5);
+    const act = fedAction(rep);
+    const ink = { color: '#1d1a3a', stroke: '#fff8ea', strokeThickness: 2, align: 'left' as const };
+    const head = this.add.text(-w / 2 + 250, -58, fedHeadline(rep), textStyle(30, { ...ink, color: act === 'hike' ? '#b0291f' : act === 'cut' ? '#23784a' : '#1d1a3a', wordWrap: { width: 680 } })).setOrigin(0, 0.5);
+    if (head.width > 680) head.setScale(680 / head.width);
+    const quote = this.add.text(-w / 2 + 250, 30, `"${fedQuote(rep)}"\n${FED_CHAIR}`, textStyle(24, { ...ink, color: '#4a4368', wordWrap: { width: 680, useAdvancedWrap: true } })).setOrigin(0, 0.5);
+    const out = this.add.text(-w / 2 + 250, 116, `Market outlook: ${outlookLabel(rep.outlook)}`, textStyle(28, { ...ink, color: rep.outlook > 0.15 ? '#23784a' : rep.outlook < -0.15 ? '#b0291f' : '#4a4368' })).setOrigin(0, 0.5);
+    c.add([g, chair, title, head, quote, out]);
+    this.fedObj = c;
+    c.setScale(0.5).setAlpha(0);
+    this.tweens.add({ targets: c, scale: 1, alpha: 1, duration: 300, ease: 'Back.easeOut' });
+    audio.voice('j_fed');
+    const hit = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
+    c.add(hit);
+    const close = () => {
+      if (this.fedObj !== c) return;
+      this.fedObj = null;
+      this.tweens.add({ targets: c, alpha: 0, scale: 0.9, duration: 250, onComplete: () => c.destroy() });
+    };
+    hit.on('pointerup', close);
+    this.time.delayedCall(8000, close);
   }
 
   /** Big celebratory toast (a hero was unlocked): panel, optional hero portrait, stars. */

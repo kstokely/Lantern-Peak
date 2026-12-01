@@ -315,6 +315,8 @@ interface Fur {
   glider?: boolean;
   /** ear tufts (red squirrels) */
   tufts?: boolean;
+  /** jacket sleeves over the arms (the squirrels in suits) */
+  sleeve?: string;
 }
 
 export interface SquirrelPose {
@@ -460,7 +462,7 @@ export function drawSquirrel(ctx: Ctx, x: number, y: number, s: number, fur: Fur
     const ey = sh[1] + Math.cos(ang) * 15;
     const path = (c: Ctx) => { c.moveTo(sh[0], sh[1]); c.lineTo(ex, ey); };
     strokePath(ctx, path, INK, 8 + L * 2);
-    strokePath(ctx, path, col, 8);
+    strokePath(ctx, path, fur.sleeve ? (col === fur.dark ? mix(fur.sleeve, INK, 0.25) : fur.sleeve) : col, 8);
     inked(ctx, (c) => ellipse(c, ex, ey, 5, 4.5, ang), col, L * 0.8);
     return [ex, ey] as [number, number];
   };
@@ -1210,14 +1212,15 @@ function squirrelPortrait(hero: Exclude<HeroId, 'juniper'>): SheetSpec {
 
 /** Boot-time extras for Jim mode that never collide with normal keys (Jim's portrait, Nut-Market icons). */
 export function buildJimExtras(): { sheets: SheetSpec[] } {
-  return { sheets: [single(JIM_PORTRAIT_KEY, PORTRAIT, PORTRAIT, drawJimPortrait), stockIcons()] };
+  return { sheets: [single(JIM_PORTRAIT_KEY, PORTRAIT, PORTRAIT, drawJimPortrait), stockIcons(), exchangeCast()] };
 }
 
 /** Nut-Market logos, 96x96 frames: 0 onion soup, 1 squirrel meat bagel, 2 sleepy peanuts, 3 spring trap, 4 squirrel healthcare. */
 export const JIM_STOCK_ICONS = 'jim-stocks';
 
 function stockIcons(): SheetSpec {
-  return makeSheet(JIM_STOCK_ICONS, 96, 96, 5, (ctx, i) => {
+  return makeSheet(JIM_STOCK_ICONS, 96, 96, 16, (ctx, i) => {
+    if (i >= 5) return exchangeIcon(ctx, i);
     groundShadow(ctx, 48, 88, 34, 5);
     if (i === 0) {
       // a can of onion soup with a red and white label and an onion on it
@@ -2008,3 +2011,172 @@ export function jimThemedKeys(): string[] {
 
 // silence unused-import lint in some editors
 void ANIM; void ROCK; void VIOLET; void lerp; void accentTail;
+
+// ================================================================ the Nut Exchange
+
+/** Logos for the newer Nut-Market listings (frames 5-11) and the funds (frames 12-15). */
+function exchangeIcon(ctx: Ctx, i: number): void {
+  groundShadow(ctx, 48, 88, 34, 5);
+  const label = (text: string, x: number, y: number, size: number, col: string) => {
+    ctx.fillStyle = col;
+    ctx.font = `bold ${size}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y);
+  };
+  if (i === 5) {
+    // Great Lakes Nuisance Wildlife: a green warden badge with a pine and a squirrel tail
+    const badge = (c: Ctx) => { c.moveTo(48, 10); c.lineTo(80, 22); c.lineTo(76, 56); c.quadraticCurveTo(66, 78, 48, 86); c.quadraticCurveTo(30, 78, 20, 56); c.lineTo(16, 22); c.closePath(); };
+    inked(ctx, badge, '#2f7d4f', 3.5);
+    inked(ctx, (c) => { c.moveTo(48, 20); c.lineTo(66, 36); c.lineTo(30, 36); c.closePath(); c.moveTo(48, 30); c.lineTo(70, 52); c.lineTo(26, 52); c.closePath(); }, '#9ad17c', 2.5);
+    fillPath(ctx, (c) => c.rect(45, 52, 6, 10), '#7a4d22');
+    label('GLNW', 48, 72, 13, '#fff8ea');
+  } else if (i === 6) {
+    // Dawn Patrol coffee: a steaming travel mug in front of a rising sun
+    softGlow(ctx, 48, 50, 42, '#ffb347', 0.5);
+    inked(ctx, (c) => { c.arc(48, 62, 34, Math.PI, 0); c.closePath(); }, '#ffcf5a', 3);
+    inked(ctx, (c) => { c.moveTo(30, 34); c.lineTo(66, 34); c.lineTo(62, 84); c.lineTo(34, 84); c.closePath(); }, '#3b4a8a', 3.5);
+    inked(ctx, (c) => roundRect(c, 27, 28, 42, 9, 3), '#1d1a3a', 3);
+    fillPath(ctx, (c) => c.rect(33, 50, 30, 14), '#f6f1e6');
+    label('5AM', 48, 57, 12, '#3b4a8a');
+    strokePath(ctx, (c) => { c.moveTo(42, 22); c.quadraticCurveTo(38, 14, 44, 8); c.moveTo(54, 22); c.quadraticCurveTo(50, 14, 56, 8); }, rgba(CREAM, 0.9), 3);
+  } else if (i === 7) {
+    // muscle car parts: a silver five-spoke rim on an aqua blue disc
+    inked(ctx, (c) => circle(c, 48, 48, 38), '#2aa7c9', 3.5);
+    inked(ctx, (c) => circle(c, 48, 48, 30), '#2b2b33', 3);
+    inked(ctx, (c) => circle(c, 48, 48, 24), '#d9dde4', 2.5);
+    for (let k = 0; k < 5; k++) {
+      const a = -Math.PI / 2 + (k * TAU) / 5;
+      fillPath(ctx, (c) => { c.moveTo(48 + Math.cos(a - 0.5) * 22, 48 + Math.sin(a - 0.5) * 22); c.lineTo(48 + Math.cos(a + 0.5) * 22, 48 + Math.sin(a + 0.5) * 22); c.lineTo(48 + Math.cos(a) * 8, 48 + Math.sin(a) * 8); c.closePath(); }, '#55606e');
+    }
+    inked(ctx, (c) => circle(c, 48, 48, 7), '#eef1f5', 2);
+    strokePath(ctx, (c) => { c.moveTo(42, 12); c.lineTo(42, 4); c.moveTo(54, 12); c.lineTo(54, 4); }, '#fbfbfd', 4);
+  } else if (i === 8) {
+    // attic repair: a little house whose roof has a squirrel-sized hole, patched with a board
+    inked(ctx, (c) => c.rect(22, 46, 52, 38), '#e9d3a8', 3.5);
+    inked(ctx, (c) => { c.moveTo(12, 50); c.lineTo(48, 14); c.lineTo(84, 50); c.closePath(); }, '#b5544a', 3.5);
+    fillPath(ctx, (c) => ellipse(c, 58, 36, 7, 5), INK2);
+    inked(ctx, (c) => { c.save(); c.translate(56, 34); c.rotate(-0.5); c.rect(-12, -3, 24, 7); c.restore(); }, '#c48a4a', 2);
+    inked(ctx, (c) => c.rect(40, 62, 16, 22), '#7a4d22', 2.5);
+    inked(ctx, (c) => c.rect(28, 54, 10, 10), '#9fd3f0', 2);
+  } else if (i === 9) {
+    // feeder baffle: a bird feeder on a pole with a cone baffle under it
+    strokePath(ctx, (c) => { c.moveTo(48, 30); c.lineTo(48, 88); }, INK, 7);
+    strokePath(ctx, (c) => { c.moveTo(48, 30); c.lineTo(48, 88); }, '#7c8592', 4);
+    inked(ctx, (c) => { c.moveTo(48, 44); c.lineTo(80, 70); c.lineTo(16, 70); c.closePath(); }, '#c3c9d3', 3);
+    inked(ctx, (c) => roundRect(c, 34, 14, 28, 22, 4), '#f0c05a', 3);
+    inked(ctx, (c) => { c.moveTo(30, 16); c.lineTo(48, 4); c.lineTo(66, 16); c.closePath(); }, '#2f7d4f', 2.5);
+    fillPath(ctx, (c) => circle(c, 48, 25, 4), INK2);
+  } else if (i === 10) {
+    // wire mesh: a galvanised square of mesh in a frame
+    inked(ctx, (c) => roundRect(c, 14, 14, 68, 68, 6), '#aab3bf', 3.5);
+    ctx.save();
+    ctx.strokeStyle = '#eef1f5';
+    ctx.lineWidth = 2.4;
+    for (let k = 0; k <= 6; k++) {
+      ctx.beginPath(); ctx.moveTo(20 + k * 9.3, 20); ctx.lineTo(20 + k * 9.3, 76); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(20, 20 + k * 9.3); ctx.lineTo(76, 20 + k * 9.3); ctx.stroke();
+    }
+    ctx.restore();
+    strokePath(ctx, (c) => roundRect(c, 14, 14, 68, 68, 6), INK, 3.5);
+  } else if (i === 11) {
+    // Acorn Agricorp: a golden acorn on a green field
+    inked(ctx, (c) => ellipse(c, 48, 74, 38, 12), '#7fbf5a', 3);
+    drawAcorn(ctx, 48, 40, 1.4, true, 3.5);
+  } else if (i === 12) {
+    // the index fund: a pie chart with a slice for everyone
+    const cols = ['#d8352a', '#ffc93c', '#2f8f57', '#3b6fd8', '#8e5ad8', '#e8823a'];
+    cols.forEach((col, k) => {
+      const a0 = -Math.PI / 2 + (k * TAU) / cols.length;
+      const a1 = a0 + TAU / cols.length;
+      inked(ctx, (c) => { c.moveTo(48, 48); c.arc(48, 48, 36, a0, a1); c.closePath(); }, col, 2.5);
+    });
+    inked(ctx, (c) => circle(c, 48, 48, 12), '#fff8ea', 2.5);
+    label('15', 48, 49, 13, INK);
+  } else {
+    // a mutual fund: a jar of mixed nuts with the fund's ticker on the label
+    const lid = ['#2f7d4f', '#c8642e', '#3b6fd8'][i - 13];
+    const tick = ['TRAP', 'PNTR', 'RISE'][i - 13];
+    const jar = (c: Ctx) => roundRect(c, 20, 22, 56, 64, 12);
+    inked(ctx, jar, 'rgba(214,235,245,0.8)', 3.5);
+    clipped(ctx, jar, () => {
+      for (const [x, y, col] of [[30, 76, '#c48a4a'], [44, 78, '#d9a865'], [60, 76, '#8a5a2a'], [36, 64, '#d9a865'], [54, 64, '#c48a4a'], [66, 66, '#e0b070'], [28, 52, '#8a5a2a'], [46, 50, '#e0b070'], [62, 52, '#c48a4a']] as [number, number, string][]) {
+        inked(ctx, (c) => ellipse(c, x, y, 8, 6, 0.4), col, 1.6);
+      }
+    });
+    inked(ctx, (c) => roundRect(c, 24, 12, 48, 12, 4), lid, 3);
+    inked(ctx, (c) => roundRect(c, 24, 36, 48, 18, 3), '#fff8ea', 2);
+    label(tick, 48, 46, 13, lid);
+  }
+}
+
+/** Texture key of the Nut Exchange cast (220x260): 0 Barnaby Baldwin, 1 Barnaby talking, 2 Chair Hazel Acornsworth. */
+export const JIM_EXCHANGE_CAST = 'jim-exchange-cast';
+
+const BARNABY: Fur = { fur: '#9c8f86', dark: '#625750', belly: '#efe4d6', tail: '#a99c92', sleeve: '#2b3352' };
+const HAZEL: Fur = { fur: '#b3aeb3', dark: '#757079', belly: '#f2ece6', tail: '#c2bdc0', sleeve: '#6b2f4a' };
+
+/** The Nut-Market analyst (a bald squirrel in a navy suit) and the Fed chair (a gray squirrel in plum). */
+function exchangeCast(): SheetSpec {
+  return makeSheet(JIM_EXCHANGE_CAST, 220, 260, 3, (ctx, i) => {
+    groundShadow(ctx, 110, 250, 56, 9);
+    const barnaby = i < 2;
+    const fur = barnaby ? BARNABY : HAZEL;
+    const suit = fur.sleeve!;
+    const body: Accessory = (c) => {
+      // jacket over the torso, a white shirt V and a tie (bow tie for the chair)
+      const torso = (p: Ctx) => { ellipse(p, 2, -42, 21, 29, 0.12); ellipse(p, -2, -20, 20, 19); };
+      clipped(c, torso, () => {
+        fillPath(c, (p) => { ellipse(p, 2, -42, 22, 30, 0.12); ellipse(p, -2, -20, 21, 20); }, suit);
+        fillPath(c, (p) => { p.moveTo(6, -62); p.lineTo(24, -62); p.lineTo(16, -34); p.closePath(); }, '#fbfbfd');
+        strokePath(c, (p) => { p.moveTo(4, -60); p.lineTo(14, -34); p.lineTo(4, -20); }, mix(suit, INK, 0.4), 2);
+        fillPath(c, (p) => circle(p, 9, -26, 1.6), '#e9c46a');
+        fillPath(c, (p) => circle(p, 8, -16, 1.6), '#e9c46a');
+      });
+      strokePath(c, torso, INK, 2.2);
+      if (barnaby) {
+        inked(c, (p) => { p.moveTo(14, -60); p.lineTo(19, -60); p.lineTo(21, -40); p.lineTo(16.5, -35); p.lineTo(12, -40); p.closePath(); }, '#d8352a', 1.4);
+        inked(c, (p) => { p.moveTo(18, -46); p.lineTo(23, -48); p.lineTo(24, -42); p.lineTo(19, -40); p.closePath(); }, '#fbfbfd', 1.2);
+      } else {
+        inked(c, (p) => { p.moveTo(16, -58); p.lineTo(8, -63); p.lineTo(8, -53); p.closePath(); p.moveTo(16, -58); p.lineTo(24, -63); p.lineTo(24, -53); p.closePath(); }, '#ffc93c', 1.4);
+        fillPath(c, (p) => circle(p, 16, -58, 2.4), '#c89a2a');
+      }
+    };
+    const head: Accessory = (c, a) => {
+      const [hx, hy] = a.head;
+      if (barnaby) {
+        // the famous bald head: a shiny bare scalp with a little fringe of fur at the back
+        const scalp = (p: Ctx) => ellipse(p, hx - 1, hy - 9, 18.5, 10.5);
+        const skull = (p: Ctx) => ellipse(p, hx, hy, 19, 17);
+        clipped(c, skull, () => fillPath(c, scalp, '#f2c7ae'));
+        clipped(c, skull, () => fillPath(c, (p) => ellipse(p, hx - 18, hy - 2, 7, 9), BARNABY.fur));
+        strokePath(c, (p) => { p.ellipse(hx, hy, 19, 17, 0, Math.PI * 1.05, Math.PI * 1.95); }, INK, 2.6);
+        fillPath(c, (p) => ellipse(p, hx + 3, hy - 15, 6, 2.4, -0.2), 'rgba(255,255,255,0.85)');
+        fillPath(c, (p) => ellipse(p, hx - 6, hy - 13, 2.4, 1.3, -0.4), 'rgba(255,255,255,0.7)');
+        // half-moon reading glasses
+        strokePath(c, (p) => { p.moveTo(hx + 1, hy - 1); p.quadraticCurveTo(hx + 7, hy + 6, hx + 13, hy - 1); p.closePath(); }, '#2b2b33', 2);
+        strokePath(c, (p) => { p.moveTo(hx + 1, hy - 1); p.lineTo(hx - 14, hy - 4); }, '#2b2b33', 1.6);
+      } else {
+        // round spectacles and a string of pearls peeking out at the collar
+        strokePath(c, (p) => circle(p, hx + 7, hy - 3, 7), '#c89a2a', 2);
+        strokePath(c, (p) => { p.moveTo(hx, hy - 4); p.lineTo(hx - 14, hy - 2); }, '#c89a2a', 1.6);
+        fillPath(c, (p) => circle(p, hx + 7, hy - 3, 6), 'rgba(214,235,245,0.25)');
+      }
+    };
+    const pose = barnaby
+      ? SQ({ mouth: i === 1 ? 'open' : 'smile', arms: i === 1 ? [1.3, 2.3] : [0.9, 1.5], tail: i === 1 ? 0.12 : 0, eyes: 'open' })
+      : SQ({ mouth: 'smile', arms: [0.9, 1.7], tail: 0.05 });
+    drawSquirrel(ctx, 116, 246, 2.05, fur, pose, { body, head });
+    if (barnaby) {
+      // a briefcase by his feet
+      inked(ctx, (c) => roundRect(c, 12, 206, 58, 40, 6), '#6b3f22', 3);
+      strokePath(ctx, (c) => { c.moveTo(30, 206); c.lineTo(30, 198); c.lineTo(52, 198); c.lineTo(52, 206); }, INK, 4);
+      fillPath(ctx, (c) => roundRect(c, 37, 220, 8, 6, 2), '#e9c46a');
+    } else {
+      // a gavel resting by her feet
+      inked(ctx, (c) => roundRect(c, 14, 228, 54, 16, 4), '#8a5a2a', 3);
+      strokePath(ctx, (c) => { c.moveTo(40, 228); c.lineTo(60, 206); }, INK, 7);
+      strokePath(ctx, (c) => { c.moveTo(40, 228); c.lineTo(60, 206); }, '#c48a4a', 4);
+    }
+  });
+}
