@@ -9,6 +9,7 @@ import { AREAS_PER_ZONE, NUM_ZONES, PRESENTS_PER_ZONE, ZONE_NAMES } from '../typ
 import { TEX2 } from '../art/keys';
 import { AREAS } from './zones';
 import { session } from '../core/session';
+import { marketVoice } from '../core/marketVoice';
 import { audio } from '../core/audio';
 import { addPanel, addSnow, addText, bandedRect, makeButton, makeIconButton, makeMuteButton, wobble } from '../core/ui';
 
@@ -95,7 +96,7 @@ export class MapScene extends Phaser.Scene {
     makeMuteButton(this).root.setDepth(30);
     // Jim mode: the Nut-Market without walking to the trading post
     if (session.jimMode) {
-      const mb = makeButton(this, 1035, 176, 210, 66, 'Nut-Market', () => this.scene.start('Exchange', { view: 'market', onClose: () => this.scene.start('Map') }), 28, 0xffc93c);
+      const mb = makeButton(this, 1035, 176, 210, 66, 'Nut-Market', () => (marketVoice.open(), this.scene.start('Exchange', { view: 'market', onClose: () => this.scene.start('Map') })), 28, 0xffc93c);
       mb.root.setDepth(30);
     }
   }

@@ -473,3 +473,16 @@ describe('Jim mode trading post and Nut-Market', () => {
     save.profiles = [];
   });
 });
+
+describe('Jim mode Nut-Market narration', () => {
+  it('plays at most one line per opening of the market', async () => {
+    const { marketVoice } = await import('../src/core/marketVoice');
+    marketVoice.open();
+    expect(marketVoice.take()).toBe(true);
+    // switching pages, trading, buying bonds: all quiet now
+    expect(marketVoice.take()).toBe(false);
+    expect(marketVoice.take()).toBe(false);
+    marketVoice.open();
+    expect(marketVoice.take()).toBe(true);
+  });
+});

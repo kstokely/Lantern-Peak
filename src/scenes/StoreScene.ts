@@ -9,6 +9,7 @@ import { ODD_JOB_PAY, ODD_JOB_ROUNDS } from '../core/session';
 import { debugRefs } from '../core/debug';
 import { addHeroSprite, heroHat, playHero } from '../core/heroArt';
 import { session } from '../core/session';
+import { marketVoice } from '../core/marketVoice';
 import { audio } from '../core/audio';
 import { LINES, LineId } from '../core/lines';
 import { hatItemsFor, storeItemsFor } from '../core/store';
@@ -83,6 +84,7 @@ export class StoreScene extends Phaser.Scene {
       return;
     }
     syncTheme(this, session.jimMode);
+    marketVoice.open();
     audio.setMusic('shop');
     this.add.rectangle(640, 480, 1280, 960, 0x5a3320);
     this.add.image(640, 480, TEX2.shopBg).setDisplaySize(1280, 960);
@@ -328,7 +330,7 @@ export class StoreScene extends Phaser.Scene {
       audio.sfx(kind === 'buy' ? 'buy' : 'loose_gem');
       this.trades++;
       // the narrator comments on the first trade of a visit and then every fifth
-      if (this.trades % 5 === 1) this.narrate(kind === 'buy' ? 'j_market_buy' : 'j_market_sell');
+      if (marketVoice.take()) this.narrate(kind === 'buy' ? 'j_market_buy' : 'j_market_sell');
     } else {
       audio.sfx('wrong');
       if (r === 'poor') this.marlowSays(null, themeText(`One ${st.ticker} share costs ${m.prices[i]} gems. You need ${m.prices[i] - session.purse} more.`));
@@ -347,7 +349,7 @@ export class StoreScene extends Phaser.Scene {
   /** First look at the market this visit: the narrator says whether it opened, rose or fell. */
   private marketHello() {
     const m = session.market;
-    if (!m) return;
+    if (!m || !marketVoice.take()) return;
     if (m.day === 0) return this.narrate('j_market_open');
     const avg = NUT_STOCKS.reduce((a, _s, i) => a + lastChange(m, i), 0) / NUT_STOCKS.length;
     this.narrate(avg >= 0 ? 'j_market_up' : 'j_market_down');

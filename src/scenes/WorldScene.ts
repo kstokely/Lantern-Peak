@@ -23,6 +23,7 @@ import { campPlace } from '../core/musicPlaylist';
 import { Trail } from './world/Trail';
 import { GAME_W, LANTERNS_TO_LIGHT, MiniGameId, NUM_ZONES, PRESENTS_PER_ZONE, miniGameSceneKey } from '../types';
 import { session } from '../core/session';
+import { marketVoice } from '../core/marketVoice';
 import { audio } from '../core/audio';
 import { controls } from '../core/controls';
 import { debugRefs, DebugWorld } from '../core/debug';
@@ -863,6 +864,7 @@ export class WorldScene extends Phaser.Scene implements DebugWorld {
     audio.sfx('click');
     this.scene.pause();
     this.scene.pause('Hud');
+    marketVoice.open();
     this.scene.launch('Exchange', {
       view,
       asset,
