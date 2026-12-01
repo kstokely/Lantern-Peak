@@ -11,7 +11,7 @@ import { addHeroSprite, heroHat, playHero } from '../core/heroArt';
 import { session } from '../core/session';
 import { audio } from '../core/audio';
 import { LINES, LineId } from '../core/lines';
-import { HAT_ITEMS, storeItemsFor } from '../core/store';
+import { hatItemsFor, storeItemsFor } from '../core/store';
 import { addPanel, addText, confetti, makeButton, makeIconButton, makeMuteButton, textStyle, wobble } from '../core/ui';
 import { makeBubble } from '../minigames/widgets';
 
@@ -99,7 +99,7 @@ export class StoreScene extends Phaser.Scene {
     this.marlow = this.add.sprite(1185, 962, friendKey('marlow'), 0).setOrigin(0.5, 1).setScale(0.62);
     this.marlow.setInteractive({ useHandCursor: true }).on('pointerup', () => this.marlowSays('m_welcome'));
 
-    const labels = ['Tools', 'More tools', 'Hats'];
+    const labels = ['Tools', 'More tools', session.jimMode ? 'Sauces' : 'Hats'];
     labels.forEach((l, i) => {
       const b = makeButton(this, 300 + i * 232, 905, 222, 100, l, () => this.showTab(i as Tab), 36);
       this.tabs.push(b);
@@ -135,14 +135,14 @@ export class StoreScene extends Phaser.Scene {
   private specs(): CardSpec[] {
     const p = session.p;
     if (this.tab === 2) {
-      return HAT_ITEMS.map((h) => {
+      return hatItemsFor(session.jimMode).map((h) => {
         const owned = p.hats.includes(h.index);
         const avail = session.isAvailable(h.litCamp);
         return {
           key: `hat${h.index}`,
           icon: hatKey(h.index),
           name: h.name,
-          desc: owned ? (p.hat === h.index ? 'Worn now' : 'Tap to wear it') : 'A hat for you',
+          desc: owned ? (p.hat === h.index ? 'Worn now' : 'Tap to wear it') : session.jimMode ? 'For the sauce fan' : 'A hat for you',
           price: h.price,
           litCamp: h.litCamp,
           state: owned ? (p.hat === h.index ? 'wearing' : 'wear') : avail ? 'buy' : 'locked',

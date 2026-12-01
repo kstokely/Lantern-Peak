@@ -12,7 +12,8 @@ import { isCorrectAnswer } from '../src/math/format';
 import { hintLeaks } from '../src/math/dad';
 import { createProfile, parseSave, save } from '../src/core/save';
 import { oddJobGame, session } from '../src/core/session';
-import { JIM_STORE_ITEMS, STORE_ITEMS, storeItemsFor } from '../src/core/store';
+import { HAT_ITEMS, JIM_HAT_ITEMS, JIM_STORE_ITEMS, STORE_ITEMS, hatItemsFor, storeItemsFor } from '../src/core/store';
+import { JIM_FLAVOR, JIM_LINES, JIM_VOICED, jimFlavorLine } from '../src/core/jimText';
 
 const hasGpp = (() => {
   try {
@@ -180,5 +181,43 @@ describe('Jim mode profile, session and store', () => {
     expect(storeItemsFor(false)).toBe(STORE_ITEMS);
     expect(STORE_ITEMS.some((s) => s.id === 'squirrelTrap')).toBe(false);
     expect(JIM_STORE_ITEMS.length).toBe(STORE_ITEMS.length);
+  });
+});
+
+describe('Jim mode narration and cosmetics', () => {
+  it('every flavor line has narration text and a recording id', () => {
+    for (const id of JIM_FLAVOR) {
+      expect(JIM_LINES[id]?.length, id).toBeGreaterThan(20);
+      expect(JIM_VOICED.has(id)).toBe(true);
+    }
+  });
+
+  it('flavor lines play each once per round and never twice in a row', () => {
+    const rng = makeRng(9);
+    let last = '';
+    for (let round = 0; round < 20; round++) {
+      const seen = new Set<string>();
+      for (let i = 0; i < JIM_FLAVOR.length; i++) {
+        const id = jimFlavorLine(rng);
+        expect(id).not.toBe(last);
+        seen.add(id);
+        last = id;
+      }
+      expect(seen.size).toBe(JIM_FLAVOR.length);
+    }
+    while (jimFlavorLine(rng) === 'j_dnr');
+    expect(jimFlavorLine(rng, 'j_dnr')).toBe('j_dnr');
+    expect(jimFlavorLine(rng, 'j_dnr')).not.toBe('j_dnr');
+  });
+
+  it('the hat shelf is hot sauce in Jim mode only, with the same prices and unlocks', () => {
+    expect(hatItemsFor(false)).toBe(HAT_ITEMS);
+    expect(hatItemsFor(true)).toBe(JIM_HAT_ITEMS);
+    JIM_HAT_ITEMS.forEach((h, i) => {
+      expect(h.price).toBe(HAT_ITEMS[i].price);
+      expect(h.litCamp).toBe(HAT_ITEMS[i].litCamp);
+      expect(h.name).not.toBe(HAT_ITEMS[i].name);
+    });
+    expect(JIM_HAT_ITEMS.some((h) => /sauce/i.test(h.name))).toBe(true);
   });
 });

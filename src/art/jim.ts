@@ -3,8 +3,8 @@
 // Flurries, and nut-themed collectibles (nuts for gems, an acorn for loose gems, a nut sack purse,
 // acorn-print presents). Nothing here is used unless the Jim theme is on (see theme.ts).
 import {
-  JUNIPER_FRAME, TEX, TEX2, ANIM, GEM_COLOURS, PRESENT_COLOURS, FLURRY_KINDS, HERO_IDS, HeroId, SCARF_COLOURS,
-  gemKey, presentKey, flurryKey, friendKey, heroKey, heroPortraitKey, juniperKey,
+  JUNIPER_FRAME, TEX, TEX2, TEX4, ANIM, GEM_COLOURS, PRESENT_COLOURS, FLURRY_KINDS, HERO_IDS, HeroId, SCARF_COLOURS,
+  gemKey, presentKey, flurryKey, friendKey, heroKey, heroPortraitKey, juniperKey, hatKey, HAT_COUNT,
 } from './keys';
 import { INK, INK2, SNOW, WARM, BERRY, WOOD, PINE, ICE, ROCK, CREAM, PINK, VIOLET, mix, hex, rgba } from './palette';
 import {
@@ -292,7 +292,7 @@ function jimSheet(key: string): SheetSpec {
 /** Hat placement on Jim (same contract as heroHatAnchor). */
 export function jimHatAnchor(frame: number): { dx: number; dy: number; rot: number; scale: number } {
   const p = jimPoses()[Math.max(0, Math.min(JUNIPER_FRAMES.count - 1, frame))];
-  let [x, y] = rotAbout(JIM_HEAD[0] + 2, JIM_HEAD[1] - 26, JIM_NECK[0], JIM_NECK[1], p.headTilt);
+  let [x, y] = rotAbout(JIM_HEAD[0] + 2, JIM_HEAD[1] - 6, JIM_NECK[0], JIM_NECK[1], p.headTilt);
   y += p.bob;
   [x, y] = rotAbout(x, y, JIM_PIVOT[0], JIM_PIVOT[1], p.lean);
   y -= p.lift;
@@ -684,22 +684,167 @@ function friendSheet(who: 'pip' | 'marlow' | 'odette'): SheetSpec {
   });
 }
 
+interface GliderFace {
+  eyes: 'open' | 'shut' | 'happy';
+  mouth: 'smile' | 'grin' | 'o';
+  /** bandit mask across the eyes (Bluster) */
+  mask?: boolean;
+  grump?: boolean;
+  cheeks?: boolean;
+}
+
+/**
+ * A flying squirrel in full glide, seen from above with its face turned to us: the furry membrane
+ * stretched square between four paws, a flat tail behind and big eyes in front. (ox, oy) = body
+ * centre; at s = 1 it spans about x -126..+98 and y -32..+32 (the top edge sits at oy - 31).
+ */
+function drawGlider(ctx: Ctx, ox: number, oy: number, s: number, fur: Fur, face: GliderFace, lw = 4): void {
+  ctx.save();
+  ctx.translate(ox, oy);
+  ctx.scale(s, s);
+  const L = lw / s;
+  const tailC = fur.tail ?? fur.fur;
+  // flat, feathery tail (flying squirrels steer with it)
+  const tail = (c: Ctx) => {
+    c.moveTo(-60, -9);
+    const n = 9;
+    for (let k = 0; k <= n; k++) {
+      const t = k / n;
+      const x = -60 - t * 66;
+      const w = 10 + Math.sin(t * Math.PI) * 9;
+      c.lineTo(x - 3, -w - (k % 2 ? 3 : 0));
+    }
+    c.quadraticCurveTo(-134, 0, -126, 10);
+    for (let k = n; k >= 0; k--) {
+      const t = k / n;
+      const x = -60 - t * 66;
+      const w = 10 + Math.sin(t * Math.PI) * 9;
+      c.lineTo(x - 3, w + (k % 2 ? 3 : 0));
+    }
+    c.lineTo(-60, 9);
+    c.closePath();
+  };
+  inked(ctx, tail, tailC, L);
+  clipped(ctx, tail, () => {
+    fillPath(ctx, (c) => ellipse(c, -124, 0, 14, 22), fur.dark);
+    strokePath(ctx, (c) => {
+      for (const k of [-6, 0, 6]) {
+        c.moveTo(-66, k * 0.8);
+        c.lineTo(-112, k * 1.8);
+      }
+    }, rgba(INK, 0.25), 1.6);
+  });
+  // gliding membrane: concave edges between the paws, a pale fringe along the rim
+  const wing = (c: Ctx) => {
+    c.moveTo(-62, -33);
+    c.quadraticCurveTo(0, -16, 60, -34);
+    c.quadraticCurveTo(44, 0, 60, 34);
+    c.quadraticCurveTo(0, 18, -62, 33);
+    c.quadraticCurveTo(-48, 0, -62, -33);
+    c.closePath();
+  };
+  inked(ctx, wing, fur.fur, L);
+  clipped(ctx, wing, () => {
+    ctx.strokeStyle = fur.belly;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    wing(ctx);
+    ctx.stroke();
+    // back stripe and soft shading
+    fillPath(ctx, (c) => ellipse(c, 0, 0, 56, 12), mix(fur.fur, fur.dark, 0.4));
+    fillPath(ctx, (c) => ellipse(c, -6, -3, 34, 4), rgba(CREAM, 0.25));
+    // the legs stretching the membrane out to the paws
+    strokePath(ctx, (c) => {
+      c.moveTo(30, -6); c.lineTo(58, -32);
+      c.moveTo(30, 6); c.lineTo(58, 32);
+      c.moveTo(-34, -6); c.lineTo(-60, -31);
+      c.moveTo(-34, 6); c.lineTo(-60, 31);
+    }, rgba(fur.dark, 0.7), 5);
+  });
+  // paws at the four corners
+  for (const [x, y] of [[-63, -33], [-63, 33], [61, -34], [61, 34]]) inked(ctx, (c) => ellipse(c, x, y, 7, 5), fur.dark, L * 0.7);
+  // head, face turned to the viewer
+  const hx = 74;
+  for (const ex of [-13, 13]) {
+    inked(ctx, (c) => ellipse(c, hx + ex, -18, 6.5, 8, ex * 0.03), fur.fur, L * 0.8);
+    fillPath(ctx, (c) => ellipse(c, hx + ex, -18, 3, 4.5, ex * 0.03), PINK);
+  }
+  inked(ctx, (c) => circle(c, hx, 0, 22), fur.fur, L);
+  if (face.mask) fillPath(ctx, (c) => ellipse(c, hx, -3, 19, 7), fur.dark);
+  const muz = (c: Ctx) => {
+    ellipse(c, hx, 9, 11, 8);
+    if (face.cheeks) {
+      circle(c, hx - 9, 9, 8);
+      circle(c, hx + 9, 9, 8);
+    }
+  };
+  fillPath(ctx, muz, fur.belly);
+  for (const ex of [-7, 7]) {
+    if (face.eyes === 'open') {
+      fillPath(ctx, (c) => circle(c, hx + ex, -3, 5.5), INK);
+      fillPath(ctx, (c) => circle(c, hx + ex + 1.6, -5, 1.8), CREAM);
+    } else {
+      strokePath(ctx, (c) => {
+        if (face.eyes === 'happy') c.arc(hx + ex, -1, 4.5, Math.PI * 1.1, Math.PI * 1.9);
+        else {
+          c.moveTo(hx + ex - 5, -3);
+          c.quadraticCurveTo(hx + ex, 0, hx + ex + 5, -3);
+        }
+      }, INK, 2.4);
+    }
+  }
+  if (face.grump) {
+    strokePath(ctx, (c) => {
+      c.moveTo(hx - 13, -13);
+      c.lineTo(hx - 3, -9);
+      c.moveTo(hx + 13, -13);
+      c.lineTo(hx + 3, -9);
+    }, INK, 2.6);
+  }
+  fillPath(ctx, (c) => ellipse(c, hx, 5, 3.2, 2.4), PINK);
+  if (face.mouth === 'o') fillPath(ctx, (c) => ellipse(c, hx, 12, 3, 3.5), INK);
+  else {
+    strokePath(ctx, (c) => {
+      c.moveTo(hx - (face.mouth === 'grin' ? 6 : 4), 10);
+      c.quadraticCurveTo(hx, face.mouth === 'grin' ? 16 : 13, hx + (face.mouth === 'grin' ? 6 : 4), 10);
+    }, INK, 2);
+  }
+  // whiskers
+  strokePath(ctx, (c) => {
+    for (const d of [-1, 1]) {
+      c.moveTo(hx + d * 10, 8);
+      c.lineTo(hx + d * 24, 5);
+      c.moveTo(hx + d * 10, 10);
+      c.lineTo(hx + d * 24, 12);
+    }
+  }, rgba(INK, 0.45), 1.2);
+  ctx.restore();
+}
+
+/** Bluster as a flying squirrel gliding across the sky (frames: glide, bob, puffed cheeks, happy). */
 function blusterSheet(): SheetSpec {
   return makeSheet(TEX.bluster, 220, 180, 4, (ctx, i) => {
     const happy = i === 3;
     const puff = i === 2;
-    const b = i === 1 ? 3 : 0;
-    // gliding flying squirrel seen in the sky: membrane spread wide
+    const b = i === 1 ? 4 : 0;
     ctx.save();
-    ctx.translate(110, 96 + b);
-    ctx.rotate(0.3);
-    ctx.translate(-110, -96 - b);
-    withBodyAcc('bluster', hex(SCARF_COLOURS[0]), SQ({
-      spread: 1, lean: 0.15, tail: -0.35, arms: [2.2, 2.4], feet: [{ dx: -6, lift: 4 }, { dx: 6, lift: 6 }],
-      cheeks: puff ? 1 : 0, mouth: happy ? 'grin' : puff ? 'o' : 'smile', eyes: happy ? 'happy' : 'open', grump: !happy && !puff,
-    }), 104, 150 + b, 1.02, ctx);
+    ctx.translate(112, 92 + b);
+    ctx.rotate(i === 1 ? -0.12 : -0.06);
+    drawGlider(ctx, 8, 0, 0.84, FURS.bluster, {
+      eyes: happy ? 'happy' : 'open', mouth: happy ? 'grin' : puff ? 'o' : 'smile', mask: true, grump: !happy && !puff, cheeks: puff,
+    });
     ctx.restore();
-    if (happy) for (const [x, y, r] of [[30, 40, 7], [190, 36, 8], [178, 120, 6]]) sparkle(ctx, x, y, r);
+    if (happy) for (const [x, y, r] of [[30, 40, 7], [190, 36, 8], [178, 132, 6]]) sparkle(ctx, x, y, r);
+  });
+}
+
+const HELPER_FUR: Fur = { fur: '#c79a6a', dark: '#8a6440', belly: '#f7ead6' };
+
+/** The helper cloud's replacement: a friendly flying squirrel to ride (240x120, open / blink, flat top at y = 30). */
+function helperGliderSheet(): SheetSpec {
+  return makeSheet(TEX4.helperCloud, 240, 120, 2, (ctx, f) => {
+    fillPath(ctx, (c) => ellipse(c, 122, 108, 92, 7), rgba(INK, 0.12));
+    drawGlider(ctx, 134, 62, 0.95, HELPER_FUR, { eyes: f === 1 ? 'shut' : 'open', mouth: 'grin' });
   });
 }
 
@@ -1098,6 +1243,147 @@ function jimStall(): SheetSpec {
   });
 }
 
+
+// ---------- Jim's hot sauce cosmetics (replace the five hats; same 96x96 hat space: skull centre at
+// (48, 96), radius 30, crown at y 66, facing right)
+
+const HHX = 48;
+const HHY = 96;
+const SAUCE_RED = '#d8352a';
+const SAUCE_RED_D = '#9c1f1a';
+const STEM = '#4f9a3c';
+
+/** A little chili pepper from (x, y) (stem end) pointing along angle a, len px long. */
+function drawChili(ctx: Ctx, x: number, y: number, len: number, a: number, col: string, colD: string, lw = 2.5): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  const w = len * 0.26;
+  const pod = (c: Ctx) => {
+    c.moveTo(0, -w);
+    c.bezierCurveTo(len * 0.5, -w * 1.1, len * 0.85, -w * 0.4, len, w * 0.6);
+    c.bezierCurveTo(len * 0.7, w * 0.6, len * 0.4, w * 1.1, 0, w);
+    c.closePath();
+  };
+  inked(ctx, pod, col, lw);
+  fillPath(ctx, (c) => ellipse(c, len * 0.35, -w * 0.35, len * 0.2, w * 0.22), rgba(CREAM, 0.55));
+  void colD;
+  inked(ctx, (c) => roundRect(c, -len * 0.18, -w * 0.7, len * 0.22, w * 1.4, 2), STEM, lw * 0.8);
+  strokePath(ctx, (c) => { c.moveTo(-len * 0.15, 0); c.quadraticCurveTo(-len * 0.32, -w * 0.6, -len * 0.36, -w * 1.4); }, STEM, 2.4);
+  ctx.restore();
+}
+
+/** A hot sauce bottle standing on the crown (novelty hat). */
+function sauceBottle(ctx: Ctx, glass: string, glassD: string, cap: string, label: string): void {
+  const bx = HHX + 2;
+  const base = HHY - 30;
+  ctx.save();
+  ctx.translate(bx, base);
+  ctx.scale(0.8, 0.8);
+  ctx.translate(-bx, -base);
+  const body = (c: Ctx) => {
+    c.moveTo(bx - 15, base + 2);
+    c.lineTo(bx - 15, base - 30);
+    c.quadraticCurveTo(bx - 15, base - 40, bx - 6, base - 46);
+    c.lineTo(bx - 6, base - 62);
+    c.lineTo(bx + 6, base - 62);
+    c.lineTo(bx + 6, base - 46);
+    c.quadraticCurveTo(bx + 15, base - 40, bx + 15, base - 30);
+    c.lineTo(bx + 15, base + 2);
+    c.closePath();
+  };
+  inked(ctx, body, glass, 3.5);
+  clipped(ctx, body, () => {
+    fillPath(ctx, (c) => c.rect(bx + 6, base - 64, 12, 70), rgba(glassD, 0.5));
+    fillPath(ctx, (c) => c.rect(bx - 11, base - 40, 4, 38), rgba(CREAM, 0.5));
+  });
+  inked(ctx, (c) => roundRect(c, bx - 12, base - 26, 24, 20, 3), label, 2.5);
+  drawChili(ctx, bx - 7, base - 18, 15, 0.25, SAUCE_RED, SAUCE_RED_D, 1.8);
+  inked(ctx, (c) => roundRect(c, bx - 8, base - 72, 16, 12, 3), cap, 3);
+  // little elastic strap so it stays on
+  ctx.restore();
+  strokePath(ctx, (c) => { c.moveTo(bx - 12, base); c.quadraticCurveTo(HHX - 30, HHY - 14, HHX - 22, HHY - 4); }, rgba(INK, 0.6), 2);
+}
+
+const JIM_HATS: ((ctx: Ctx) => void)[] = [
+  // 0 chili beanie: red knit dome with a green pepper stem on top
+  (ctx) => {
+    const dome = (c: Ctx) => {
+      c.moveTo(HHX - 30, HHY - 24);
+      c.bezierCurveTo(HHX - 32, HHY - 66, HHX + 30, HHY - 70, HHX + 32, HHY - 22);
+      c.closePath();
+    };
+    inked(ctx, dome, SAUCE_RED, 3.5);
+    clipped(ctx, dome, () => {
+      fillPath(ctx, (c) => ellipse(c, HHX + 18, HHY - 30, 16, 30), rgba(SAUCE_RED_D, 0.5));
+      strokePath(ctx, (c) => {
+        for (let k = -2; k <= 2; k++) {
+          c.moveTo(HHX + k * 11, HHY - 22);
+          c.quadraticCurveTo(HHX + k * 8, HHY - 44, HHX + k * 4, HHY - 62);
+        }
+      }, rgba(SAUCE_RED_D, 0.8), 1.6);
+    });
+    inked(ctx, (c) => roundRect(c, HHX - 32, HHY - 28, 66, 12, 6), SAUCE_RED_D, 3);
+    inked(ctx, (c) => roundRect(c, HHX - 4, HHY - 74, 9, 12, 3), STEM, 3);
+    strokePath(ctx, (c) => { c.moveTo(HHX, HHY - 72); c.quadraticCurveTo(HHX - 8, HHY - 84, HHX - 2, HHY - 90); }, INK, 6);
+    strokePath(ctx, (c) => { c.moveTo(HHX, HHY - 72); c.quadraticCurveTo(HHX - 8, HHY - 84, HHX - 2, HHY - 90); }, STEM, 3);
+  },
+  // 1 hot sauce cap: dark ball cap, flame badge, brim to the front (right)
+  (ctx) => {
+    const crown = (c: Ctx) => {
+      c.moveTo(HHX - 29, HHY - 24);
+      c.bezierCurveTo(HHX - 30, HHY - 64, HHX + 28, HHY - 66, HHX + 30, HHY - 26);
+      c.closePath();
+    };
+    const brim = (c: Ctx) => {
+      c.moveTo(HHX + 18, HHY - 28);
+      c.quadraticCurveTo(HHX + 44, HHY - 30, HHX + 48, HHY - 22);
+      c.quadraticCurveTo(HHX + 34, HHY - 18, HHX + 14, HHY - 22);
+      c.closePath();
+    };
+    inked(ctx, brim, '#2b2f45', 3.5);
+    inked(ctx, crown, '#353a58', 3.5);
+    clipped(ctx, crown, () => fillPath(ctx, (c) => c.rect(HHX - 34, HHY - 30, 70, 6), '#23263a'));
+    inked(ctx, (c) => circle(c, HHX - 2, HHY - 64, 4), '#23263a', 2);
+    // flame badge
+    const flame = (c: Ctx) => {
+      c.moveTo(HHX + 6, HHY - 32);
+      c.bezierCurveTo(HHX - 8, HHY - 34, HHX - 6, HHY - 46, HHX + 2, HHY - 56);
+      c.bezierCurveTo(HHX + 2, HHY - 48, HHX + 8, HHY - 48, HHX + 10, HHY - 52);
+      c.bezierCurveTo(HHX + 18, HHY - 44, HHX + 16, HHY - 34, HHX + 6, HHY - 32);
+      c.closePath();
+    };
+    inked(ctx, flame, '#ff8a1f', 2.5);
+    fillPath(ctx, (c) => ellipse(c, HHX + 6, HHY - 38, 4, 5), '#ffd84a');
+  },
+  // 2 sauce bottle hat: a big red hot sauce bottle with a white label
+  (ctx) => sauceBottle(ctx, SAUCE_RED, SAUCE_RED_D, STEM, '#fff6e6'),
+  // 3 pepper crown: a ring of chili peppers around the crown
+  (ctx) => {
+    strokePath(ctx, (c) => ellipse(c, HHX, HHY - 34, 30, 7), INK, 7);
+    strokePath(ctx, (c) => ellipse(c, HHX, HHY - 34, 30, 7), '#c79a3a', 3.5);
+    const cols: [string, string][] = [[SAUCE_RED, SAUCE_RED_D], ['#f2b62c', '#b07a14'], [STEM, '#2f6b26'], ['#ff7a1f', '#b84d0c'], [SAUCE_RED, SAUCE_RED_D]];
+    cols.forEach(([c1, c2], k) => {
+      const x = HHX - 24 + k * 12;
+      drawChili(ctx, x, HHY - 52, 20, Math.PI / 2 + (k - 2) * 0.12, c1, c2, 2.2);
+    });
+  },
+  // 4 golden sauce: the legendary golden bottle, with a sparkle
+  (ctx) => {
+    sauceBottle(ctx, '#f2c23a', '#b8871c', SAUCE_RED, '#fff6e6');
+    sparkle(ctx, HHX + 26, HHY - 86, 6);
+    sparkle(ctx, HHX - 20, HHY - 76, 4);
+  },
+];
+
+function jimHatSheets(): SheetSpec[] {
+  return Array.from({ length: HAT_COUNT }, (_, i) => single(hatKey(i), 96, 96, (ctx) => {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    JIM_HATS[i](ctx);
+  }));
+}
+
 // ================================================================ the themed set
 
 let themedCache: SheetSpec[] | null = null;
@@ -1115,7 +1401,7 @@ export function buildJimThemeSheets(): SheetSpec[] {
   out.push(single(heroPortraitKey('juniper'), PORTRAIT, PORTRAIT, drawJimPortrait));
   for (const h of HERO_IDS) if (h !== 'juniper') out.push(squirrelPortrait(h));
   out.push(friendSheet('pip'), friendSheet('marlow'), friendSheet('odette'), blusterSheet());
-  out.push(...nutSheets(), looseAcornSheet(), nutIcon(), nutSack(), ...jimPresentSheets(), jimStall(), jimShopBg());
+  out.push(...nutSheets(), looseAcornSheet(), nutIcon(), nutSack(), ...jimPresentSheets(), jimStall(), jimShopBg(), helperGliderSheet(), ...jimHatSheets());
   for (let k = 0; k < FLURRY_KINDS; k++) out.push(makeSheet(flurryKey(k), 96, 96, 4, (ctx, i) => drawJimFlurry(ctx, k, i)));
   themedCache = out;
   return out;
@@ -1128,7 +1414,8 @@ export function jimThemedKeys(): string[] {
     ...HERO_IDS.map((h) => heroPortraitKey(h)),
     friendKey('pip'), friendKey('marlow'), friendKey('odette'), TEX.bluster,
     ...Array.from({ length: GEM_COLOURS }, (_, g) => gemKey(g)),
-    TEX2.looseGem, TEX.iconGem, TEX2.purse, TEX2.stall, TEX2.shopBg,
+    TEX2.looseGem, TEX.iconGem, TEX2.purse, TEX2.stall, TEX2.shopBg, TEX4.helperCloud,
+    ...Array.from({ length: HAT_COUNT }, (_, i) => hatKey(i)),
     ...Array.from({ length: PRESENT_COLOURS }, (_, p) => presentKey(p)),
     ...Array.from({ length: FLURRY_KINDS }, (_, k) => flurryKey(k)),
   ];

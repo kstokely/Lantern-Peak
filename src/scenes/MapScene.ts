@@ -41,7 +41,7 @@ export class MapScene extends Phaser.Scene {
       this.time.delayedCall(700, () => {
         audio.voice('v_welcome');
         const t = addText(this, 640, 900, lineText('v_welcome', ''), 34, { color: '#fff1a8', wordWrap: { width: 1100 }, align: 'center' }).setDepth(40);
-        this.tweens.add({ targets: t, alpha: 0, delay: 7000, duration: 800, onComplete: () => t.destroy() });
+        this.tweens.add({ targets: t, alpha: 0, delay: 10000, duration: 800, onComplete: () => t.destroy() });
       });
     }
     audio.stopWind();

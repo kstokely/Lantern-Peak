@@ -1,4 +1,4 @@
-// Hidden Jim mode's words: Jim's own voiced lines (each has a matching public/audio/jim_<id>.mp3), the
+// Hidden Jim mode's words: the narrator's voice-over (each has a matching public/audio/jim_<id>.mp3), the
 // camp intros, and a small rewriter that retells every other on-screen line for the squirrel story
 // (gems -> nuts, Flurries -> squirrels, Chime Bell -> Squirrel Trap, Juniper -> Jim...).
 import { FLURRY_NAMES } from '../art/keys';
@@ -6,54 +6,90 @@ import { JIM_FLURRY_NAMES } from '../art/jim';
 import { session } from './session';
 
 /**
- * Jim's voiced lines by the id the game already plays (v_* = Jim, m_* = Marlow the squirrel).
- * The text is what the speech bubble shows; the audio file is jim_<id>.mp3.
+ * Jim mode's voice-over, by the id the game already plays: every line is told by a very British
+ * wildlife-documentary narrator (v_* = Jim's moments, m_* = Marlow the squirrel, j_* = flavor lines
+ * picked by jimFlavorLine). The text is what the speech bubble shows; the audio file is jim_<id>.mp3.
  */
 export const JIM_LINES: Record<string, string> = {
   // guide lines (normally Juniper's)
-  v_welcome: "Squirrels raided my house and ran off up Lantern Peak with all my nuts! Let's catch them and bring everything home.",
-  v_need_chisel: "Ice is blocking the way. Marlow sells an Ice Chisel that could break through!",
-  v_need_lantern: "Too dark in there. I need a Flashlight from Marlow's shop.",
-  v_need_hooves: "That's too high for me. Spring Sneakers would get me up there!",
-  v_flurry_shy: "A squirrel! They're fast. I'll need a Squirrel Trap from Marlow to catch it.",
-  v_flurry_friend: 'Gotcha! Another squirrel caught. Off to the Squirrel Shed with you!',
-  v_need_gems: "I need a few more nuts for that one. Let's go find some!",
-  v_area: 'Huh, a secret spot. I bet the squirrels are hiding stuff in here.',
-  v_camp4: 'Four lanterns! That is enough to light the camp. Or I can keep looking for the rest.',
-  v_star: 'A gold star! Every lantern in this camp, found!',
-  v_cocoa: 'Ahh, coffee. Now I can think.',
-  v_bought: "This'll be handy. Thanks, Marlow!",
-  v_oddjob: 'Short on nuts? Marlow always has odd jobs.',
-  v_helper: 'Look, a helper cloud! Hop on!',
-  v_present: "A present! Let's see what the squirrels stashed in here.",
-  v_camp: 'The camp is lit! On to the next one.',
-  v_win: 'We did it! The squirrels gave back every last nut. Now, about that attic...',
-  v_hint: "Here's a hint.",
-  v_levelup: 'Level up! Harder questions coming.',
-  v_right1: 'Nice!',
-  v_right2: 'That compiles!',
-  v_right3: 'Correct. The squirrels are getting nervous.',
-  v_right4: "Yep, that's the answer.",
-  v_right5: 'Nailed it!',
-  v_right6: 'Clean code, clean answer.',
-  v_wrong1: 'Hmm, not quite. Let me trace it again.',
-  v_wrong2: 'Close! Check the edge cases.',
-  v_wrong3: 'Off by one, maybe? Try again.',
-  v_wrong4: "Let's step through it one more time.",
+  v_welcome: 'Here, in the quiet suburbs of Michigan, we find Jim. Squirrels have raided his house and carried every last nut up Lantern Peak. He intends to get them back.',
+  v_need_chisel: 'A wall of ice bars the way. Jim will need an Ice Chisel from Marlow\'s shop.',
+  v_need_lantern: 'Far too dark to go on. A Flashlight from Marlow would show Jim where the squirrels have gone.',
+  v_need_hooves: 'The ledge is simply too high. A pair of Spring Sneakers would carry Jim up there.',
+  v_flurry_shy: 'A squirrel, startlingly quick. Without a Squirrel Trap from Marlow, Jim has no hope of catching it.',
+  v_flurry_friend: 'Caught! Another squirrel is escorted to the Squirrel Shed. Jim permits himself a small smile.',
+  v_need_gems: 'Jim is a few nuts short. The search must continue.',
+  v_area: 'A hidden nook. Squirrels are notorious hoarders, and this looks very much like a stash.',
+  v_camp4: 'Four lanterns. Enough to light the camp, though the thorough observer may keep looking.',
+  v_star: 'Every lantern in the camp, found. A gold star, and a rare moment of triumph.',
+  v_cocoa: 'Coffee. For Jim, it is not a beverage. It is a way of life.',
+  v_bought: 'A sensible purchase. Jim nods to Marlow and moves on.',
+  v_oddjob: 'Short on nuts, Jim turns to Marlow, who always has an odd job going.',
+  v_helper: 'And here, a flying squirrel glides in to help. Jim climbs aboard.',
+  v_present: 'A present, left behind by the squirrels. What could be inside?',
+  v_camp: 'The camp is lit. Jim presses on, well ahead of the morning traffic.',
+  v_win: 'Every nut, returned. The squirrels retreat. And Jim\'s attic, at long last, falls silent.',
+  v_hint: 'A small clue, for the struggling programmer.',
+  v_levelup: 'Jim grows stronger. And so, inevitably, do the questions.',
+  v_right1: 'Splendid.',
+  v_right2: 'It compiles. Remarkable.',
+  v_right3: 'Correct. The squirrels grow nervous.',
+  v_right4: 'Precisely right.',
+  v_right5: 'Flawless. Quite flawless.',
+  v_right6: 'Clean code, and a clean answer.',
+  v_wrong1: 'Not quite. Jim traces it once more.',
+  v_wrong2: 'Close. The edge cases, Jim. Always the edge cases.',
+  v_wrong3: 'Off by one, perhaps. It happens to the best of us.',
+  v_wrong4: 'He steps through it again, line by line.',
   // camp intros
-  v_zone1: 'Lantern Meadow. The squirrels dropped nuts everywhere, and every present hides a lantern!',
-  v_zone2: "Frostpine Forest. Lots of trees means lots of squirrels. Let's find those lanterns!",
-  v_zone3: "The Glimmer Caves. Squirrels hiding in caves? Now I've seen everything.",
-  v_zone4: "Clocktower Ridge. Odette keeps the old clock up here. Hold on to your glasses, it's windy!",
-  v_zone5: 'The summit! A few more lanterns and this squirrel business is over.',
+  v_zone1: 'Lantern Meadow. The squirrels have dropped nuts everywhere, and every present hides a lantern.',
+  v_zone2: 'Frostpine Forest. Where there are trees, there are squirrels. Jim proceeds with caution.',
+  v_zone3: 'The Glimmer Caves. Squirrels, in caves. Even after all these years, nature still surprises.',
+  v_zone4: 'Clocktower Ridge, home of Odette and her old clock. The wind here is fierce. Jim holds on to his glasses.',
+  v_zone5: 'The summit. A few more lanterns, and this whole squirrel business is over.',
   // Marlow, the red squirrel shopkeeper
-  m_welcome: "Welcome to my Trading Post! Squirrel-run, squirrel-approved. Have a look around!",
-  m_thanks: 'A fine choice! Happy trapping, Jim. Just not me, please.',
-  m_need_gems: 'Not quite enough nuts yet. Come back when your sack is a little heavier!',
-  m_oddjob: 'Fancy an odd job? I pay in nuts!',
+  m_welcome: 'The red squirrel Marlow keeps a trading post. Squirrel-run and, he insists, squirrel-approved.',
+  m_thanks: 'Marlow wishes Jim happy trapping. He would rather not be trapped himself.',
+  m_need_gems: 'Marlow shakes his head. Not enough nuts. Come back with a heavier sack.',
+  m_oddjob: 'Marlow has an odd job going. Paid, naturally, in nuts.',
+  // flavor lines (jimFlavorLine)
+  j_dnr: 'In Michigan, the Department of Natural Resources counts these squirrels as a nuisance. A homeowner may trap them on his own property, no licence required. Jim knows this well.',
+  j_eyes: 'Note the little beady eyes. Watching. Always watching. Jim does not trust them one bit.',
+  j_attic: 'Every night, that damn rustling in the attic. Scratching. Scurrying. It has kept Jim up for weeks.',
+  j_early: 'It is not yet five in the morning, and Jim is already hard at work. He must clear this level before the traffic arrives.',
+  j_traffic: 'Jim checks his watch. If he hurries, he will be through before the rush-hour traffic. Every minute counts.',
+  j_early2: 'While the rest of the world sleeps, Jim is up and about. The squirrels, alas, are early risers too.',
+  j_sauce: 'Jim pauses for a splash of hot sauce. He never travels without it.',
 };
 
-/** Ids that have a Jim recording (audio plays jim_<id> for these in Jim mode, nothing for the rest). */
+/** Flavor lines told on entering a new area or after a catch (see jimFlavorLine). */
+export const JIM_FLAVOR = ['j_dnr', 'j_eyes', 'j_attic', 'j_early', 'j_traffic', 'j_early2', 'j_sauce'] as const;
+export type JimFlavorId = (typeof JIM_FLAVOR)[number];
+
+let flavorBag: JimFlavorId[] = [];
+let lastFlavor: JimFlavorId | null = null;
+
+/**
+ * The next flavor line: a shuffled bag, so every line plays once before any repeats and never twice
+ * in a row. `prefer` jumps the queue (the DNR line after a catch) unless it was the last one told.
+ */
+export function jimFlavorLine(rand: () => number = Math.random, prefer?: JimFlavorId): JimFlavorId {
+  if (prefer && prefer !== lastFlavor) {
+    flavorBag = flavorBag.filter((x) => x !== prefer);
+    return (lastFlavor = prefer);
+  }
+  if (flavorBag.length === 0) {
+    flavorBag = [...JIM_FLAVOR];
+    for (let i = flavorBag.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [flavorBag[i], flavorBag[j]] = [flavorBag[j], flavorBag[i]];
+    }
+    if (flavorBag[flavorBag.length - 1] === lastFlavor) flavorBag.unshift(flavorBag.pop()!);
+  }
+  return (lastFlavor = flavorBag.pop()!);
+}
+
+/** Ids that have a narrator recording (audio plays jim_<id> for these in Jim mode, nothing for the rest). */
 export const JIM_VOICED = new Set(Object.keys(JIM_LINES));
 
 const REPLACEMENTS: [RegExp, string][] = [
@@ -98,7 +134,7 @@ export function themeText(s: string, jim = session.jimMode): string {
   return recap(out);
 }
 
-/** Text for a voiced line: Jim's own wording when he has a recording, else the rewritten original. */
+/** Text for a voiced line: the narrator's wording when there is one, else the rewritten original. */
 export function lineText(id: string | null | undefined, original: string, jim = session.jimMode): string {
   if (jim && id && JIM_LINES[id]) return JIM_LINES[id];
   return themeText(original, jim);

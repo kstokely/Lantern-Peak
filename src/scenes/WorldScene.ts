@@ -2,7 +2,7 @@
 // presents (mini games), use doorways between the Trail and its side areas, visit Marlow's stall,
 // befriend Flurries with the bell, light the camp at the sled with any 4 of 6 lanterns.
 import { syncTheme } from '../art/theme';
-import { JIM_LINES, flurryNames, lineText, themeText } from '../core/jimText';
+import { JimFlavorId, flurryNames, jimFlavorLine, lineText, themeText } from '../core/jimText';
 import Phaser from 'phaser';
 import { ANIM, ANIM2, BG_SCROLL, BgLayer, TEX, TEX2, areaBgKey, bgKey, friendKey, gemKey, hatKey, presentKey, HeroId } from '../art/keys';
 import {
@@ -351,11 +351,24 @@ export class WorldScene extends Phaser.Scene implements DebugWorld {
   private introLine() {
     if (this.area === 0) {
       if (this.from < 0) this.say(ZONE_INTRO[this.zone], `v_zone${this.zone + 1}`, 7500);
-      else this.hud.banner(this.layout.name);
+      else {
+        this.hud.banner(this.layout.name);
+        this.maybeFlavor(1200, 0.5);
+      }
       return;
     }
     this.hud.banner(this.layout.name);
     if (session.markSeen(this.zone, this.area)) this.time.delayedCall(900, () => this.sayLine('v_area'));
+    else this.maybeFlavor(1200, 0.5);
+  }
+
+  /** Hidden Jim mode: now and then the narrator adds a flavor line (attic, beady eyes, traffic...). */
+  private maybeFlavor(delay: number, chance: number, prefer?: JimFlavorId) {
+    if (!session.jimMode || Math.random() >= chance) return;
+    const id = jimFlavorLine(Math.random, prefer);
+    this.time.delayedCall(delay, () => {
+      if (!this.leaving) this.say('', id, 7000);
+    });
   }
 
   /** Where Juniper appears: next to the doorway she came through, or the area start. */
@@ -911,6 +924,9 @@ export class WorldScene extends Phaser.Scene implements DebugWorld {
           const s = this.toScreen(f.sprite.x, f.sprite.y - 60);
           this.hud.flyIn('purse', s.x, s.y, TEX2.purse, 0, 70);
           this.sayLine('v_flurry_friend');
+          // Jim mode: the first catch gets the Michigan DNR aside, later ones a chance of any flavor line
+          const first = session.p.flurries.filter(Boolean).length <= 1;
+          this.maybeFlavor(5200, first ? 1 : 0.4, first ? 'j_dnr' : undefined);
         });
       });
     });
@@ -1784,8 +1800,8 @@ export class WorldScene extends Phaser.Scene implements DebugWorld {
   // ---------- helpers ----------
 
   private say(text: string, voice?: string, ms?: number) {
-    // hidden Jim mode: Jim's own wording for his recorded lines, the squirrel retelling for the rest
-    if (session.jimMode) text = voice?.startsWith('m_') && JIM_LINES[voice] ? 'Marlow: ' + JIM_LINES[voice] : lineText(voice, text);
+    // hidden Jim mode: the narrator's wording for recorded lines, the squirrel retelling for the rest
+    if (session.jimMode) text = lineText(voice, text);
     if (this.scene.isActive('Hud') || this.scene.isPaused('Hud')) this.hud.say(text, voice, ms);
   }
 
