@@ -50,6 +50,10 @@ export class DadLabScene extends MiniGameScene {
   protected wideBadge = true;
   private deck = new DadDeck();
   private pad: AnswerPad | null = null;
+  /** Multiple-choice answer buttons (Jim Lab); empty when the number pad is used. */
+  private choiceBtns: { value: number | string; root: Phaser.GameObjects.Container; bg: Phaser.GameObjects.Graphics; dead: boolean }[] = [];
+  private lastPick: number | string | null = null;
+  private choiceKeys: ((e: KeyboardEvent) => void) | null = null;
   private objs: Phaser.GameObjects.GameObject[] = [];
   private juniper: Phaser.GameObjects.Sprite | null = null;
   private scarf = 0;
@@ -70,6 +74,11 @@ export class DadLabScene extends MiniGameScene {
   }
 
   /** Language label in the corner of a code box. */
+  /** True to answer by picking one of the problem's choices instead of typing on the number pad. */
+  protected multipleChoice(): boolean {
+    return false;
+  }
+
   protected codeLang(): string {
     return 'C';
   }
@@ -134,7 +143,7 @@ export class DadLabScene extends MiniGameScene {
 
   protected debugPick(v: number | string) {
     if (this.pad && !this.pad.enter(v)) this.submit(v);
-    else if (!this.pad) this.submit(v);
+    else if (!this.pad) this.pick(v);
   }
 
   // ---------- bench
@@ -194,17 +203,61 @@ export class DadLabScene extends MiniGameScene {
     if (d.visual) this.drawVisual(d.visual, new Phaser.Geom.Rectangle(LX, y, LW, BOTTOM - y));
 
     const unit = dadUnitLabel(d.unit);
-    this.pad = makeAnswerPad(this, 'decimal', (v) => this.pick(v), { x: PAD_X, top: PAD_TOP, theme: 'terminal', unitSide: unit || undefined, problem });
+    if (this.multipleChoice() && problem.choices.length >= 2) this.buildChoices(problem, unit);
+    else this.pad = makeAnswerPad(this, 'decimal', (v) => this.pick(v), { x: PAD_X, top: PAD_TOP, theme: 'terminal', unitSide: unit || undefined, problem });
+  }
+
+  /** Terminal-style answer buttons A-D down the right-hand panel (keys A-D or 1-4 pick too). */
+  private buildChoices(problem: Problem, unit: string) {
+    const w = 360;
+    const h = 92;
+    const gap = 24;
+    const top = PAD_TOP + 40;
+    this.keep(this.add.text(PAD_X, PAD_TOP, '» PICK ONE', mono(22, CSS.amber, { fontStyle: 'bold' })).setOrigin(0.5));
+    this.choiceBtns = problem.choices.map((value, i) => {
+      const y = top + i * (h + gap) + h / 2;
+      const root = this.keep(this.add.container(PAD_X, y).setDepth(2));
+      const bg = this.add.graphics();
+      const shown = typeof value === 'number' ? fmtChoice(value) : String(value);
+      const label = this.add.text(-w / 2 + 24, 0, `${'ABCD'[i] ?? i + 1})`, mono(28, CSS.amber, { fontStyle: 'bold' })).setOrigin(0, 0.5);
+      const val = this.add.text(-w / 2 + 84, 0, unit ? `${shown} ${unit}` : shown, mono(shown.length > 12 ? 26 : 32, CSS.bright, { fontStyle: 'bold' })).setOrigin(0, 0.5);
+      root.add([bg, label, val]);
+      const btn = { value, root, bg, dead: false };
+      paintChoice(bg, w, h, 'idle');
+      const hit = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
+      root.add(hit);
+      hit.on('pointerover', () => !btn.dead && paintChoice(bg, w, h, 'hover'));
+      hit.on('pointerout', () => !btn.dead && paintChoice(bg, w, h, 'idle'));
+      hit.on('pointerup', () => this.pick(value));
+      return btn;
+    });
+    this.choiceKeys = (e: KeyboardEvent) => {
+      const k = e.key.toUpperCase();
+      const i = 'ABCD'.indexOf(k) >= 0 ? 'ABCD'.indexOf(k) : '1234'.indexOf(k);
+      if (i >= 0 && i < this.choiceBtns.length) this.pick(this.choiceBtns[i].value);
+    };
+    this.input.keyboard?.on('keydown', this.choiceKeys);
   }
 
   private pick(v: number | string) {
     if (!this.canAnswer) return;
+    const btn = this.choiceBtns.find((b) => b.value === v);
+    if (btn?.dead) return;
+    this.lastPick = v;
     this.submit(v);
   }
 
   protected onWrong(kind: WrongKind) {
     this.pad?.wobble();
     this.pad?.clear();
+    // multiple choice: the wrong pick goes dark and can't be picked again
+    const btn = this.choiceBtns.find((b) => b.value === this.lastPick);
+    if (btn) {
+      btn.dead = true;
+      paintChoice(btn.bg, 360, 92, 'dead');
+      btn.root.setAlpha(0.45);
+      this.tweens.add({ targets: btn.root, x: btn.root.x + 8, duration: 50, yoyo: true, repeat: 3 });
+    }
     const t = this.add
       .text(PAD_X, PAD_TOP - 18, kind === 'reveal' ? '✗ SEE WORKED SOLUTION' : '✗ NO MATCH, TRY AGAIN', mono(22, CSS.red, { fontStyle: 'bold' }))
       .setOrigin(0.5)
@@ -213,6 +266,8 @@ export class DadLabScene extends MiniGameScene {
   }
 
   protected onRoundWon() {
+    const right = this.choiceBtns.find((b) => b.value === this.lastPick);
+    if (right) paintChoice(right.bg, 360, 92, 'right');
     const t = this.add.text(PAD_X, PAD_TOP - 18, '✓ CORRECT', mono(26, CSS.green, { fontStyle: 'bold' })).setOrigin(0.5).setDepth(20);
     const cheer = this.add
       .text(PAD_X - 40, 760, this.cheers()[Math.floor(this.rng() * this.cheers().length)], mono(22, CSS.amber, { fontStyle: 'bold', wordWrap: { width: 220 } }))
@@ -230,6 +285,10 @@ export class DadLabScene extends MiniGameScene {
   protected clearRound() {
     this.pad?.destroy();
     this.pad = null;
+    if (this.choiceKeys) this.input.keyboard?.off('keydown', this.choiceKeys);
+    this.choiceKeys = null;
+    this.choiceBtns = [];
+    this.lastPick = null;
     this.objs.forEach((o) => o.destroy());
     this.objs = [];
   }
@@ -521,4 +580,17 @@ export class DadLabScene extends MiniGameScene {
 /** '#d8ffe0' -> 0xd8ffe0 */
 function CSS_NUM(c: string) {
   return Number.parseInt(c.slice(1), 16);
+}
+
+/** A choice value as the terminal shows it: thousands unseparated (it's code), true minus sign. */
+function fmtChoice(v: number): string {
+  return String(v).replace('-', '−');
+}
+
+function paintChoice(g: Phaser.GameObjects.Graphics, w: number, h: number, state: 'idle' | 'hover' | 'dead' | 'right') {
+  const fill = state === 'right' ? 0x0f3a1c : state === 'hover' ? 0x0c2414 : state === 'dead' ? 0x0a0f0b : 0x07150c;
+  const line = state === 'right' ? GREEN : state === 'hover' ? AMBER : state === 'dead' ? 0x3a1a1a : DIM;
+  g.clear();
+  g.fillStyle(fill, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 14);
+  g.lineStyle(state === 'right' || state === 'hover' ? 4 : 3, line, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 14);
 }

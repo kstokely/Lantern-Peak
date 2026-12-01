@@ -52,6 +52,11 @@ export class JimLabScene extends DadLabScene {
     return JIM_CHEERS;
   }
 
+  /** Jim answers by picking one of four choices (A-D). */
+  protected multipleChoice(): boolean {
+    return true;
+  }
+
   protected codeLang(): string {
     return 'C++';
   }
