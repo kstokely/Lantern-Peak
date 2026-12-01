@@ -9,7 +9,7 @@ import {
 import { INK, INK2, SNOW, WARM, BERRY, WOOD, PINE, ICE, ROCK, CREAM, PINK, VIOLET, mix, hex, rgba } from './palette';
 import {
   Ctx, SheetSpec, makeSheet, single, inked, fillPath, strokePath, clipped, ellipse, circle, roundRect, poly,
-  groundShadow, star4, bandGlow, softGlow, lerp, TAU,
+  groundShadow, star4, bandGlow, softGlow, lerp, TAU, smoothClosed, inkedLine,
 } from './draw';
 import { JUNIPER_FRAMES } from './juniper';
 import { buildStall, buildShopBg } from './places';
@@ -1563,92 +1563,408 @@ function shotgun(): SheetSpec {
   });
 }
 
-// ---------- the camp sled, Jim edition: a blue 2010 Camaro (320x220, empty / loaded with lit lanterns)
+// ---------- the camp sled, Jim edition: Jim's own blue 2010 Camaro SS (320x220, empty / loaded with lit lanterns)
+// Drawn in a front three-quarter view traced from Keith's photo of the real car: every coordinate below
+// is in that photo's 1280x960 frame and camaroSheet() scales it into the sprite. Three flat planes
+// (hood on top, the angry front face, the long side) plus the 5th-gen tells: slit headlights inside a
+// wide black grille with the gold bowtie, the bright brow over them, twin white hood stripes, the hood
+// vent, a low chopped roof with slit side windows, the gills ahead of the rear wheel, the rear haunch,
+// silver five-spoke rims with red calipers, round fog lights and the amber corner marker.
 
-const CAM = '#1e78d6';
-const CAM_D = '#0f4f9c';
-const CAM_L = '#5fb0ff';
+const CAM_K = 0.27; // photo px -> sprite px
+const CAM = {
+  body: '#177fc6',
+  bodyD: '#135d9c',
+  bodyDD: '#10447a',
+  bodyL: '#22a9e3',
+  glint: '#8fe4ff',
+  hood: '#1566a8',
+  stripe: '#f1efe8',
+  stripeD: '#b9bfcc',
+  glass: '#1c2433',
+  glassL: '#4c6680',
+  black: '#191b26',
+  blackL: '#3a3f52',
+  rim: '#d5d8de',
+  rimD: '#9aa0ad',
+  tire: '#25262e',
+  tireL: '#3b3c47',
+  red: '#d8352a',
+  gold: '#e9b949',
+  goldD: '#a8781f',
+  amber: '#ff9a2a',
+};
+
+/** Ellipse sample point: angle a on an ellipse (cx, cy, rx, ry) scaled by f. */
+function ellPt(cx: number, cy: number, rx: number, ry: number, a: number, f: number): [number, number] {
+  return [cx + Math.cos(a) * rx * f, cy + Math.sin(a) * ry * f];
+}
+
+/** Tyre (sidewall ellipse + tread crescent on the far side) and five-spoke rim in perspective. */
+function camWheel(ctx: Ctx, u: number, cx: number, cy: number, rx: number, ry: number, tread: number, caliperA: number): void {
+  // tyre: tread crescent first, then the sidewall over it
+  const trx = rx * 1.28;
+  const tryy = ry * 1.28;
+  inked(ctx, (c) => ellipse(c, cx + tread, cy + 2, trx, tryy), CAM.tire, 4 * u);
+  strokePath(ctx, (c) => {
+    for (let k = -4; k <= 4; k++) {
+      const a = k * 0.28;
+      const [x0, y0] = ellPt(cx + tread, cy + 2, trx, tryy, a, 0.82);
+      const [x1, y1] = ellPt(cx + tread, cy + 2, trx, tryy, a, 0.97);
+      c.moveTo(x0, y0);
+      c.lineTo(x1, y1);
+    }
+  }, CAM.tireL, 2 * u);
+  inked(ctx, (c) => ellipse(c, cx, cy, trx, tryy), CAM.tire, 2.5 * u);
+  strokePath(ctx, (c) => ellipse(c, cx, cy, rx * 1.12, ry * 1.12), CAM.tireL, 2 * u);
+  // rim face
+  const rimP = (c: Ctx) => ellipse(c, cx, cy, rx, ry);
+  inked(ctx, rimP, CAM.rim, 2.5 * u);
+  clipped(ctx, rimP, () => {
+    // the five openings between the broad spokes (one shows the red brake caliper)
+    for (let k = 0; k < 5; k++) {
+      const mid = -Math.PI / 2 + ((k + 0.5) * TAU) / 5;
+      const pts: number[] = [];
+      for (let t = 0; t <= 8; t++) pts.push(...ellPt(cx, cy, rx, ry, mid + lerp(-0.42, 0.42, t / 8), 0.84));
+      pts.push(...ellPt(cx, cy, rx, ry, mid + 0.12, 0.36), ...ellPt(cx, cy, rx, ry, mid - 0.12, 0.36));
+      fillPath(ctx, (c) => smoothClosed(c, pts), CAM.black);
+      if (caliperA >= 0 && Math.abs(Math.atan2(Math.sin(mid - caliperA), Math.cos(mid - caliperA))) < 0.65) {
+        const [kx, ky] = ellPt(cx, cy, rx, ry, mid, 0.64);
+        fillPath(ctx, (c) => ellipse(c, kx, ky, rx * 0.16, ry * 0.15), CAM.red);
+      }
+      // the groove down the middle of each spoke
+      const sa = mid + TAU / 10;
+      const [g0x, g0y] = ellPt(cx, cy, rx, ry, sa, 0.3);
+      const [g1x, g1y] = ellPt(cx, cy, rx, ry, sa, 0.8);
+      strokePath(ctx, (c) => { c.moveTo(g0x, g0y); c.lineTo(g1x, g1y); }, CAM.rimD, 1.6 * u);
+    }
+    // the lip, darker on the dished far side
+    strokePath(ctx, (c) => ellipse(c, cx, cy, rx * 0.95, ry * 0.95), CAM.rimD, 2.4 * u);
+  });
+  inked(ctx, (c) => ellipse(c, cx, cy, rx * 0.26, ry * 0.26), CAM.rim, 1.5 * u);
+  fillPath(ctx, (c) => ellipse(c, cx, cy, rx * 0.1, ry * 0.1), CAM.rimD);
+}
+
+function drawCamaro(ctx: Ctx, loaded: boolean): void {
+  const u = 1 / CAM_K; // one sprite pixel, in photo units
+  // ---- wheel wells and wheels (the body's arches cover their tops)
+  fillPath(ctx, (c) => ellipse(c, 108, 560, 52, 104), CAM.black);
+  fillPath(ctx, (c) => ellipse(c, 480, 690, 82, 140), CAM.black);
+  camWheel(ctx, u, 100, 580, 30, 80, 14, -1);
+  camWheel(ctx, u, 470, 708, 52, 108, 16, 0.3);
+
+  // ---- body silhouette
+  const body = (c: Ctx) => {
+    c.moveTo(64, 530);
+    c.lineTo(61, 456);
+    c.quadraticCurveTo(62, 420, 76, 408);
+    c.lineTo(92, 388);
+    c.lineTo(172, 378);
+    c.quadraticCurveTo(208, 338, 240, 316);
+    c.quadraticCurveTo(250, 309, 264, 308);
+    c.lineTo(500, 302);
+    c.quadraticCurveTo(610, 304, 650, 314);
+    c.quadraticCurveTo(684, 320, 704, 328);
+    c.lineTo(800, 393);
+    c.lineTo(846, 440);
+    c.quadraticCurveTo(960, 446, 1040, 468);
+    c.quadraticCurveTo(1112, 492, 1136, 526);
+    c.quadraticCurveTo(1158, 560, 1158, 600);
+    c.lineTo(1156, 708);
+    c.quadraticCurveTo(1164, 728, 1150, 744);
+    c.lineTo(1000, 780);
+    c.lineTo(860, 802);
+    c.lineTo(700, 818);
+    c.quadraticCurveTo(600, 828, 568, 814);
+    c.lineTo(562, 790);
+    c.quadraticCurveTo(566, 640, 542, 600);
+    c.quadraticCurveTo(512, 558, 470, 558);
+    c.quadraticCurveTo(422, 560, 408, 612);
+    c.lineTo(404, 768);
+    c.lineTo(200, 692);
+    c.lineTo(162, 672);
+    c.quadraticCurveTo(158, 520, 126, 478);
+    c.quadraticCurveTo(80, 460, 64, 530);
+    c.closePath();
+  };
+  inked(ctx, body, CAM.body, 4 * u);
+
+  // the three planes
+  const hood = (c: Ctx) => {
+    c.moveTo(430, 446);
+    c.quadraticCurveTo(640, 424, 846, 440);
+    c.quadraticCurveTo(960, 446, 1040, 468);
+    c.quadraticCurveTo(1112, 492, 1132, 520);
+    c.lineTo(1000, 540);
+    c.lineTo(856, 550);
+    c.lineTo(720, 536);
+    c.lineTo(600, 526);
+    c.quadraticCurveTo(520, 484, 430, 446);
+    c.closePath();
+  };
+  const front = (c: Ctx) => {
+    c.moveTo(600, 526);
+    c.lineTo(720, 536);
+    c.lineTo(856, 550);
+    c.lineTo(1000, 540);
+    c.lineTo(1132, 520);
+    c.quadraticCurveTo(1158, 560, 1158, 600);
+    c.lineTo(1156, 708);
+    c.quadraticCurveTo(1164, 728, 1150, 744);
+    c.lineTo(1000, 780);
+    c.lineTo(860, 802);
+    c.lineTo(700, 818);
+    c.lineTo(606, 822);
+    c.lineTo(608, 700);
+    c.quadraticCurveTo(606, 580, 600, 526);
+    c.closePath();
+  };
+  clipped(ctx, body, () => {
+    // side: darker lower body and rocker, bright shoulder under the windows, rear haunch
+    fillPath(ctx, (c) => poly(c, [40, 600, 420, 690, 420, 900, 40, 900]), CAM.bodyD);
+    fillPath(ctx, (c) => poly(c, [150, 660, 420, 748, 420, 900, 150, 900]), CAM.bodyDD);
+    fillPath(ctx, (c) => {
+      c.moveTo(60, 430);
+      c.quadraticCurveTo(120, 404, 196, 402);
+      c.lineTo(400, 442);
+      c.lineTo(404, 462);
+      c.quadraticCurveTo(300, 446, 200, 432);
+      c.quadraticCurveTo(120, 430, 60, 456);
+      c.closePath();
+    }, CAM.bodyL);
+    // haunch crease over the rear wheel
+    strokePath(ctx, (c) => {
+      c.moveTo(66, 470);
+      c.quadraticCurveTo(140, 440, 210, 470);
+    }, rgba(CAM.bodyDD, 0.55), 3 * u);
+    // front fender top highlight, running into the corner
+    fillPath(ctx, (c) => {
+      c.moveTo(440, 470);
+      c.quadraticCurveTo(540, 500, 596, 540);
+      c.lineTo(600, 580);
+      c.quadraticCurveTo(530, 520, 440, 490);
+      c.closePath();
+    }, CAM.bodyL);
+    // top plane
+    fillPath(ctx, hood, CAM.hood);
+    fillPath(ctx, (c) => {
+      c.moveTo(980, 470);
+      c.quadraticCurveTo(1080, 488, 1120, 516);
+      c.lineTo(1080, 522);
+      c.quadraticCurveTo(1040, 494, 980, 482);
+      c.closePath();
+    }, rgba(CAM.glint, 0.35));
+    // front plane
+    fillPath(ctx, front, CAM.bodyD);
+    // brow over the grille, the band under it and the splitter lip: the bright cyan tells of the photo
+    fillPath(ctx, (c) => poly(c, [604, 540, 720, 548, 856, 562, 1000, 552, 1136, 532, 1146, 552, 1000, 566, 846, 584, 640, 574, 606, 566]), CAM.bodyL);
+    fillPath(ctx, (c) => poly(c, [640, 640, 860, 652, 900, 646, 1000, 630, 1140, 606, 1144, 620, 1000, 646, 860, 668, 650, 660]), CAM.bodyL);
+    fillPath(ctx, (c) => poly(c, [600, 764, 860, 770, 1000, 752, 1150, 728, 1150, 744, 1000, 780, 860, 800, 600, 812]), CAM.bodyL);
+    fillPath(ctx, (c) => poly(c, [600, 800, 860, 794, 1000, 772, 1152, 742, 1152, 760, 600, 830]), CAM.bodyDD);
+  });
+  // plane edges
+  strokePath(ctx, (c) => {
+    c.moveTo(430, 446);
+    c.quadraticCurveTo(520, 484, 600, 526);
+    c.lineTo(720, 536);
+    c.lineTo(856, 550);
+    c.lineTo(1000, 540);
+    c.lineTo(1132, 520);
+    c.moveTo(600, 526);
+    c.quadraticCurveTo(606, 580, 608, 700);
+    c.lineTo(606, 820);
+  }, INK, 2.5 * u);
+
+  // ---- twin white hood stripes (pinstriped, tapering toward the nose)
+  const stripeL = (c: Ctx) => {
+    c.moveTo(556, 444);
+    c.quadraticCurveTo(640, 426, 728, 428);
+    c.quadraticCurveTo(840, 470, 912, 524);
+    c.lineTo(900, 532);
+    c.quadraticCurveTo(780, 528, 690, 500);
+    c.quadraticCurveTo(600, 470, 556, 444);
+    c.closePath();
+  };
+  const stripeR = (c: Ctx) => {
+    c.moveTo(748, 428);
+    c.quadraticCurveTo(810, 432, 852, 442);
+    c.quadraticCurveTo(950, 470, 1004, 512);
+    c.lineTo(992, 526);
+    c.lineTo(944, 530);
+    c.quadraticCurveTo(870, 474, 748, 428);
+    c.closePath();
+  };
+  for (const s of [stripeL, stripeR]) {
+    inked(ctx, s, CAM.stripe, 1.6 * u, CAM.stripeD);
+    strokePath(ctx, s, CAM.bodyDD, 0.9 * u);
+  }
+  // hood vent at the nose
+  inked(ctx, (c) => poly(c, [860, 540, 1006, 530, 1022, 544, 868, 556]), CAM.black, 1.5 * u);
+
+  // ---- greenhouse: windshield, slit side windows, pillars
+  const shield = (c: Ctx) => {
+    c.moveTo(382, 328);
+    c.quadraticCurveTo(540, 314, 696, 334);
+    c.lineTo(790, 398);
+    c.lineTo(834, 438);
+    c.quadraticCurveTo(640, 422, 434, 444);
+    c.quadraticCurveTo(404, 380, 382, 328);
+    c.closePath();
+  };
+  const side = (c: Ctx) => {
+    c.moveTo(194, 390);
+    c.quadraticCurveTo(212, 352, 244, 336);
+    c.lineTo(330, 330);
+    c.quadraticCurveTo(352, 332, 362, 352);
+    c.lineTo(398, 436);
+    c.lineTo(198, 402);
+    c.closePath();
+  };
+  for (const g of [shield, side]) {
+    inked(ctx, g, loaded ? '#4a3a32' : CAM.glass, 2.5 * u);
+    clipped(ctx, g, () => {
+      if (loaded) softGlow(ctx, 520, 400, 260, WARM[3], 0.75);
+      fillPath(ctx, (c) => poly(c, [430, 330, 520, 322, 470, 440, 400, 444]), rgba(CAM.glassL, 0.55));
+      fillPath(ctx, (c) => poly(c, [560, 320, 600, 320, 540, 436, 510, 438]), rgba(CAM.glassL, 0.35));
+      fillPath(ctx, (c) => poly(c, [260, 334, 300, 332, 250, 400, 222, 396]), rgba(CAM.glassL, 0.5));
+    });
+  }
+  // quarter-glass divider and the chrome around the side glass
+  strokePath(ctx, (c) => { c.moveTo(244, 338); c.lineTo(226, 398); }, CAM.black, 3 * u);
+  strokePath(ctx, (c) => {
+    c.moveTo(196, 392);
+    c.quadraticCurveTo(214, 354, 246, 338);
+    c.lineTo(330, 332);
+    c.quadraticCurveTo(350, 334, 360, 354);
+  }, rgba(CAM.rim, 0.8), 1.4 * u);
+  // roof glint
+  strokePath(ctx, (c) => { c.moveTo(280, 314); c.quadraticCurveTo(450, 306, 600, 312); }, rgba(CAM.glint, 0.6), 2.5 * u);
+
+  // ---- side details: door seams, handle, gills, badges
+  strokePath(ctx, (c) => {
+    c.moveTo(398, 446);
+    c.quadraticCurveTo(410, 540, 408, 620);
+    c.moveTo(190, 404);
+    c.quadraticCurveTo(186, 560, 196, 684);
+  }, rgba(INK, 0.55), 1.8 * u);
+  inked(ctx, (c) => roundRect(c, 196, 452, 22, 12, 5), CAM.bodyDD, 1.3 * u);
+  // gills ahead of the rear wheel
+  ctx.save();
+  ctx.translate(154, 528);
+  ctx.rotate(-0.24);
+  inked(ctx, (c) => roundRect(c, -12, -50, 24, 100, 8), CAM.bodyDD, 1.5 * u);
+  strokePath(ctx, (c) => {
+    for (const x of [-5, 0, 5]) { c.moveTo(x, -42); c.lineTo(x, 42); }
+  }, CAM.black, 2.2 * u);
+  ctx.restore();
+  // "Camaro" script and the red SS badge on the fender
+  strokePath(ctx, (c) => { c.moveTo(350, 552); c.quadraticCurveTo(370, 548, 392, 556); }, CAM.rim, 1.6 * u);
+  fillPath(ctx, (c) => roundRect(c, 362, 562, 22, 11, 3), CAM.red);
+
+  // ---- front face: grille with slit headlights, bowtie, intake, fog lights, marker
+  const grille = (c: Ctx) => {
+    c.moveTo(640, 572);
+    c.lineTo(830, 584);
+    c.lineTo(1000, 568);
+    c.lineTo(1144, 548);
+    c.quadraticCurveTo(1152, 572, 1142, 600);
+    c.lineTo(1000, 626);
+    c.lineTo(860, 648);
+    c.lineTo(700, 634);
+    c.quadraticCurveTo(642, 628, 634, 596);
+    c.quadraticCurveTo(632, 576, 640, 572);
+    c.closePath();
+  };
+  inked(ctx, grille, CAM.black, 2.5 * u);
+  clipped(ctx, grille, () => {
+    // grille: one bright horizontal bar and faint dividers
+    strokePath(ctx, (c) => {
+      for (const x of [790, 830, 900, 1040]) {
+        const t = x < 860 ? 0 : (x - 860) / 280;
+        c.moveTo(x, 588 - t * 26);
+        c.lineTo(x - 4, 646 - t * 36);
+      }
+    }, CAM.blackL, 1.8 * u);
+    strokePath(ctx, (c) => { c.moveTo(748, 608); c.lineTo(860, 616); c.lineTo(1078, 590); }, '#5a6178', 2.6 * u);
+    // headlights: smoked slits at each end of the grille, each with its projector ring and a thin halo
+    for (const [x0, x1, top0, top1, bot0, bot1, px, py, pr] of [
+      [600, 746, 560, 586, 640, 642, 686, 598, 16],
+      [1076, 1160, 566, 540, 606, 590, 1104, 570, 11],
+    ] as number[][]) {
+      const lens = (c: Ctx) => poly(c, [x0, top0, x1, top1, x1, bot1, x0, bot0]);
+      fillPath(ctx, lens, '#353d50');
+      strokePath(ctx, (c) => { c.moveTo(x0 === 600 ? x1 : x0, x0 === 600 ? top1 + 2 : top0 + 2); c.lineTo(x0 === 600 ? x1 : x0, x0 === 600 ? bot1 : bot0); }, CAM.black, 2.5 * u);
+      // headlights come on once the camp is lit
+      if (loaded) softGlow(ctx, px, py, pr * 3, WARM[4], 0.7);
+      fillPath(ctx, (c) => ellipse(c, px, py, pr * 1.15, pr), loaded ? WARM[4] : '#55627a');
+      strokePath(ctx, (c) => ellipse(c, px, py, pr * 1.15, pr), loaded ? CREAM : '#a9c7e6', 1.6 * u);
+      fillPath(ctx, (c) => ellipse(c, px - pr * 0.3, py - pr * 0.3, pr * 0.3, pr * 0.25), rgba(CREAM, 0.8));
+    }
+  });
+  // bowtie
+  const bow = (c: Ctx) => poly(c, [934, 598, 958, 596, 962, 588, 982, 586, 980, 596, 1004, 594, 996, 616, 974, 618, 970, 626, 950, 628, 952, 618, 928, 620]);
+  inked(ctx, bow, CAM.gold, 1.6 * u, CAM.rimD);
+  fillPath(ctx, (c) => poly(c, [934, 598, 958, 596, 962, 588, 982, 586, 980, 596, 1004, 594, 1001, 602, 932, 606]), rgba(CREAM, 0.55));
+  // lower intake
+  const intake = (c: Ctx) => poly(c, [762, 716, 1108, 688, 1112, 742, 756, 770]);
+  inked(ctx, intake, CAM.black, 2.2 * u);
+  strokePath(ctx, (c) => {
+    for (let k = 1; k <= 3; k++) {
+      const t = k / 4;
+      c.moveTo(lerp(762, 756, t), lerp(716, 770, t));
+      c.lineTo(lerp(1108, 1112, t), lerp(688, 742, t));
+    }
+  }, CAM.blackL, 2.5 * u);
+  // fog lights (near, and a sliver of the far one)
+  inked(ctx, (c) => ellipse(c, 676, 722, 34, 34), CAM.black, 2.2 * u);
+  fillPath(ctx, (c) => ellipse(c, 678, 722, 22, 23), '#aeb8c8');
+  fillPath(ctx, (c) => circle(c, 670, 714, 7), CREAM);
+  inked(ctx, (c) => ellipse(c, 1146, 680, 9, 22), CAM.black, 1.5 * u);
+  // amber corner marker
+  inked(ctx, (c) => poly(c, [546, 622, 584, 630, 582, 646, 546, 638]), CAM.amber, 1.5 * u);
+
+  // ---- mirrors (far one peeks past the A-pillar)
+  inked(ctx, (c) => poly(c, [800, 396, 834, 396, 846, 412, 842, 430, 814, 426, 800, 412]), CAM.bodyD, 2.2 * u);
+  const mirror = (c: Ctx) => {
+    c.moveTo(256, 410);
+    c.quadraticCurveTo(262, 398, 290, 398);
+    c.quadraticCurveTo(334, 400, 348, 414);
+    c.quadraticCurveTo(362, 432, 352, 446);
+    c.lineTo(300, 442);
+    c.quadraticCurveTo(262, 432, 256, 410);
+    c.closePath();
+  };
+  inked(ctx, mirror, CAM.body, 3 * u);
+  clipped(ctx, mirror, () => {
+    fillPath(ctx, (c) => poly(c, [250, 396, 350, 400, 352, 416, 250, 414]), CAM.bodyL);
+    fillPath(ctx, (c) => poly(c, [250, 432, 360, 434, 360, 450, 250, 450]), CAM.bodyDD);
+  });
+}
 
 function camaroSheet(): SheetSpec {
   return makeSheet(TEX.sled, 320, 220, 2, (ctx, i) => {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     const loaded = i === 1;
-    groundShadow(ctx, 160, 210, 146, 9);
-    if (loaded) softGlow(ctx, 160, 80, 150, WARM[3], 0.3);
-    // lanterns strapped to a roof rack (drawn first so the roof overlaps their bases)
+    // shadow under the angled footprint (rear wheel sits further back, so higher up)
+    ctx.save();
+    ctx.fillStyle = rgba(VIOLET[0], 0.35);
+    ctx.beginPath();
+    smoothClosed(ctx, [16, 168, 70, 196, 132, 216, 230, 206, 314, 190, 250, 172, 120, 160]);
+    ctx.fill();
+    ctx.restore();
+    if (loaded) softGlow(ctx, 120, 70, 120, WARM[3], 0.3);
+    // lanterns strapped to a roof rack (drawn first so the roof overlaps the rack's feet)
     if (loaded) {
-      strokePath(ctx, (c) => { c.moveTo(118, 82); c.lineTo(216, 82); }, INK, 6);
-      for (const [x, y, s] of [[132, 60, 0.42], [166, 56, 0.48], [200, 60, 0.42]] as [number, number, number][]) drawLantern(ctx, x, y, s, true, 3);
+      for (const x of [80, 160]) inkedLine(ctx, [x, 68, x + 2, 60], ROCK[1], 3, 1.5);
+      inkedLine(ctx, [74, 60, 166, 60], ROCK[2], 3, 1.5);
+      for (const [x, y, s] of [[88, 40, 0.4], [120, 36, 0.46], [152, 40, 0.4]] as [number, number, number][]) drawLantern(ctx, x, y, s, true, 3);
     }
-    // body: long hood to the right, short deck to the left, low roof
-    const body = (c: Ctx) => {
-      c.moveTo(18, 150);
-      c.quadraticCurveTo(14, 118, 34, 112);
-      c.lineTo(96, 104);
-      c.quadraticCurveTo(122, 76, 160, 74);
-      c.quadraticCurveTo(196, 74, 222, 104);
-      c.lineTo(286, 116);
-      c.quadraticCurveTo(306, 120, 306, 144);
-      c.quadraticCurveTo(306, 172, 290, 178);
-      c.lineTo(30, 178);
-      c.quadraticCurveTo(16, 172, 18, 150);
-      c.closePath();
-    };
-    inked(ctx, body, CAM, 4.5);
-    clipped(ctx, body, () => {
-      fillPath(ctx, (c) => c.rect(0, 150, 320, 40), CAM_D);
-      fillPath(ctx, (c) => c.rect(0, 120, 320, 6), rgba(CAM_L, 0.7));
-      // twin white racing stripes along the top line (hood, roof and deck)
-      const stripe = (c: Ctx) => {
-        c.moveTo(20, 115);
-        c.lineTo(96, 107);
-        c.quadraticCurveTo(122, 79, 160, 77);
-        c.quadraticCurveTo(196, 77, 222, 107);
-        c.lineTo(300, 121);
-      };
-      strokePath(ctx, stripe, '#f4f6fa', 13);
-      strokePath(ctx, stripe, CAM, 2.5);
-      // side scoop
-      fillPath(ctx, (c) => poly(c, [230, 132, 252, 130, 248, 142]), CAM_D);
-    });
-    // windows
-    const glass = (c: Ctx) => {
-      c.moveTo(108, 106);
-      c.quadraticCurveTo(128, 84, 158, 83);
-      c.quadraticCurveTo(190, 83, 210, 106);
-      c.closePath();
-    };
-    inked(ctx, glass, loaded ? '#5a4a3a' : '#1f2a3d', 3.5);
-    clipped(ctx, glass, () => {
-      if (loaded) softGlow(ctx, 160, 98, 40, WARM[3], 0.8);
-      fillPath(ctx, (c) => poly(c, [126, 106, 150, 86, 160, 86, 136, 106]), rgba(CREAM, 0.25));
-      strokePath(ctx, (c) => { c.moveTo(168, 84); c.lineTo(168, 106); }, INK, 3);
-    });
-    // door seam, mirror, handle
-    strokePath(ctx, (c) => { c.moveTo(106, 110); c.lineTo(110, 168); c.moveTo(208, 108); c.lineTo(204, 168); }, rgba(INK, 0.5), 2.5);
-    inked(ctx, (c) => ellipse(c, 218, 106, 7, 4), CAM_D, 2.5);
-    fillPath(ctx, (c) => roundRect(c, 176, 122, 14, 4, 2), rgba(INK, 0.5));
-    // headlight (right, with the halo ring) and taillight (left)
-    inked(ctx, (c) => ellipse(c, 296, 126, 9, 7), '#e9eef6', 3);
-    strokePath(ctx, (c) => ellipse(c, 296, 126, 5, 3.5), '#9fd4ff', 2);
-    inked(ctx, (c) => roundRect(c, 16, 120, 10, 12, 3), '#d8352a', 3);
-    // little SS badge on the fender
-    fillPath(ctx, (c) => roundRect(c, 250, 148, 16, 8, 2), '#d8352a');
-    // wheels with silver five-spoke rims
-    for (const wx of [78, 246]) {
-      inked(ctx, (c) => circle(c, wx, 178, 28), '#22252b', 4);
-      inked(ctx, (c) => circle(c, wx, 178, 17), '#c3c9d3', 3);
-      strokePath(ctx, (c) => {
-        for (let k = 0; k < 5; k++) {
-          const a = (k / 5) * TAU - Math.PI / 2;
-          c.moveTo(wx + Math.cos(a) * 4, 178 + Math.sin(a) * 4);
-          c.lineTo(wx + Math.cos(a) * 16, 178 + Math.sin(a) * 16);
-        }
-      }, '#8b93a3', 3.5);
-      fillPath(ctx, (c) => circle(c, wx, 178, 4), '#6f7684');
-      fillPath(ctx, (c) => circle(c, wx + 6, 170, 2), '#d8352a');
-    }
+    ctx.save();
+    ctx.translate(12 - 60 * CAM_K, 64 - 300 * CAM_K);
+    ctx.scale(CAM_K, CAM_K);
+    drawCamaro(ctx, loaded);
+    ctx.restore();
   });
 }
 
