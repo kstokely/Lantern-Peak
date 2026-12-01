@@ -1136,6 +1136,8 @@ export class WorldScene extends Phaser.Scene implements DebugWorld {
     const dt = Math.min(delta, 50);
     this.movers.update(dt);
     this.winds.update(this.movers.clock);
+    // Jim mode: the Nut-Market keeps trading while Jim plays (only live play counts: update stops when paused)
+    if (session.jimMode) session.marketPlay(dt);
     this.runDebugInput(time);
     // moving / timed pieces: stay on the one being ridden (carried by its movement) or land on one
     const ignore = time < this.dropSurfUntil ? this.dropSurf : null;

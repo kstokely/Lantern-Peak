@@ -14,7 +14,7 @@ import { createProfile, parseSave, save } from '../src/core/save';
 import { oddJobGame, session } from '../src/core/session';
 import { HAT_ITEMS, JIM_HAT_ITEMS, JIM_STORE_ITEMS, STORE_ITEMS, hatItemsFor, storeItemsFor } from '../src/core/store';
 import { JIM_FLAVOR, JIM_LINES, JIM_VOICED, jimFlavorLine, themeText } from '../src/core/jimText';
-import { MARKET_HISTORY, NUT_STOCKS, cleanMarket, newMarket, stepPrice, tickMarket } from '../src/core/nutMarket';
+import { MARKET_HISTORY, MARKET_TICK_MS, NUT_STOCKS, cleanMarket, newMarket, stepPrice, tickMarket, tickerItems, tickerLabel } from '../src/core/nutMarket';
 
 const hasGpp = (() => {
   try {
@@ -297,6 +297,45 @@ describe('Jim mode trading post and Nut-Market', () => {
     expect(m.shares[0]).toBe(1);
     expect(m.cost[0]).toBe(price);
     save.profiles = [];
+  });
+
+  it('in-level trading: the market moves every MARKET_TICK_MS of play and tells the live ticker', () => {
+    save.profiles = [];
+    const kid = createProfile('Ava', 2, 0)!;
+    const jim = createProfile('Jim', 4, 1, { jimMode: true })!;
+    const seen: number[] = [];
+    const unsub = session.onMarketTick((mk) => seen.push(mk.day));
+    session.select(kid.id);
+    expect(session.marketPlay(MARKET_TICK_MS * 2)).toBe(false);
+    expect(seen).toEqual([]);
+    session.select(jim.id);
+    const m = session.market!;
+    const day0 = m.day;
+    let moved = 0;
+    for (let t = 0; t < MARKET_TICK_MS * 3; t += 50) if (session.marketPlay(50)) moved++;
+    expect(moved).toBe(3);
+    expect(m.day).toBe(day0 + 3);
+    expect(seen).toEqual([day0 + 1, day0 + 2, day0 + 3]);
+    // a Jim Lab level-up is a market move too, so the ticker hears about it
+    for (let i = 0; i < 3; i++) session.recordJimAnswer(true);
+    expect(seen.length).toBe(4);
+    unsub();
+    session.marketPlay(MARKET_TICK_MS);
+    expect(seen.length).toBe(4);
+    save.profiles = [];
+  });
+
+  it('ticker tape: one entry per stock, arrows and whole percentages', () => {
+    const m = newMarket();
+    expect(tickerItems(m).map((t) => t.ticker)).toEqual(NUT_STOCKS.map((s) => s.ticker));
+    expect(tickerLabel({ ticker: 'TINS', price: 27, change: 0.08 })).toBe('TINS 27 \u25b28%');
+    expect(tickerLabel({ ticker: 'BGL', price: 9, change: -0.254 })).toBe('BGL 9 \u25bc25%');
+    expect(tickerLabel({ ticker: 'SOUP', price: 15, change: 0 })).toBe('SOUP 15 \u2013');
+    tickMarket(m, 'jim');
+    tickerItems(m).forEach((t, i) => {
+      expect(t.price).toBe(m.prices[i]);
+      expect(t.change).toBeCloseTo((m.history[i][1] - m.history[i][0]) / m.history[i][0]);
+    });
   });
 
   it('save: the market is sanitised and only kept on Jim profiles', () => {
