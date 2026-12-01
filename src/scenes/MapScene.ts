@@ -93,6 +93,11 @@ export class MapScene extends Phaser.Scene {
     this.add.image(196, 170, TEX2.purse).setDisplaySize(66, 66).setDepth(30);
     addText(this, 236, 170, String(p.purse), 44, { color: '#fff1a8' }).setOrigin(0, 0.5).setDepth(30);
     makeMuteButton(this).root.setDepth(30);
+    // Jim mode: the Nut-Market without walking to the trading post
+    if (session.jimMode) {
+      const mb = makeButton(this, 1035, 176, 210, 66, 'Nut-Market', () => this.scene.start('Exchange', { view: 'market', onClose: () => this.scene.start('Map') }), 28, 0xffc93c);
+      mb.root.setDepth(30);
+    }
   }
 
   /** Areas of a camp that still hide presents, frost gems or Flurries. */

@@ -1219,7 +1219,7 @@ export function buildJimExtras(): { sheets: SheetSpec[] } {
 export const JIM_STOCK_ICONS = 'jim-stocks';
 
 function stockIcons(): SheetSpec {
-  return makeSheet(JIM_STOCK_ICONS, 96, 96, 16, (ctx, i) => {
+  return makeSheet(JIM_STOCK_ICONS, 96, 96, 17, (ctx, i) => {
     if (i >= 5) return exchangeIcon(ctx, i);
     groundShadow(ctx, 48, 88, 34, 5);
     if (i === 0) {
@@ -2083,6 +2083,14 @@ function exchangeIcon(ctx: Ctx, i: number): void {
     // Acorn Agricorp: a golden acorn on a green field
     inked(ctx, (c) => ellipse(c, 48, 74, 38, 12), '#7fbf5a', 3);
     drawAcorn(ctx, 48, 40, 1.4, true, 3.5);
+  } else if (i === 16) {
+    // the Nut-Market button: a rising green chart line over a little nut-gold screen
+    inked(ctx, (c) => roundRect(c, 10, 14, 76, 60, 8), '#1d1a3a', 3.5);
+    strokePath(ctx, (c) => { for (let k = 1; k < 4; k++) { c.moveTo(16, 14 + k * 15); c.lineTo(80, 14 + k * 15); } }, 'rgba(255,248,234,0.18)', 1.5);
+    strokePath(ctx, (c) => { c.moveTo(18, 62); c.lineTo(34, 48); c.lineTo(46, 54); c.lineTo(62, 32); c.lineTo(78, 22); }, '#5fe08a', 5);
+    fillPath(ctx, (c) => { c.moveTo(78, 16); c.lineTo(80, 30); c.lineTo(68, 22); c.closePath(); }, '#5fe08a');
+    inked(ctx, (c) => roundRect(c, 38, 74, 20, 8, 2), '#c3c9d3', 2.5);
+    drawAcorn(ctx, 26, 58, 0.6, true, 2);
   } else if (i === 12) {
     // the index fund: a pie chart with a slice for everyone
     const cols = ['#d8352a', '#ffc93c', '#2f8f57', '#3b6fd8', '#8e5ad8', '#e8823a'];

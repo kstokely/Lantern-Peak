@@ -11,11 +11,13 @@ import type { HeroId } from '../art/keys';
 import { heroPortrait } from '../core/heroArt';
 import { addPanel, addText, makeIconButton, makeMuteButton, starBurst, textStyle } from '../core/ui';
 import { FED_CHAIR, MarketEvent, NUT_STOCKS, fedAction, fedHeadline, fedQuote, newsHeadline, outlookLabel, storyTargets, NEWS_STORIES, tickerItems, tickerLabel } from '../core/nutMarket';
-import { JIM_EXCHANGE_CAST } from '../art/jim';
+import { JIM_EXCHANGE_CAST, JIM_STOCK_ICONS } from '../art/jim';
 
 export const HUD_TOP = GAME_H - HUD_H; // 840
 /** World taps above this line belong to the pack bar. */
 export const PACK_BOTTOM = 140;
+/** Jim mode: the round Nut-Market button under the home button (World taps there belong to the HUD). */
+export const MARKET_BTN = { x: 80, y: 214, r: 58 };
 const BAR_Y = GAME_H - HUD_H / 2;
 const PACK_Y = 80;
 const SLOT_X0 = 322;
@@ -50,6 +52,9 @@ export class HudScene extends Phaser.Scene {
   private fedObj: Phaser.GameObjects.Container | null = null;
   /** Set by the World: called when the hint button is tapped. */
   onHint: (() => void) | null = null;
+  /** Set by the World: opens a Nut Exchange page (Jim mode's always-on Nut-Market button and news banner). */
+  onMarket: ((view: 'market' | 'detail' | 'news', asset?: number) => void) | null = null;
+  private marketBtn: ReturnType<typeof makeIconButton> | null = null;
   /** Set by the World: called when the bell button is tapped. */
   onBell: (() => void) | null = null;
 
@@ -96,6 +101,13 @@ export class HudScene extends Phaser.Scene {
     const g = this.add.graphics();
     g.fillStyle(0x1d1a3a, 0.5).fillRoundedRect(146, 30, 860, 100, 30);
     makeIconButton(this, 80, 80, TEX.iconBack, () => this.goHome(), 104);
+    // Jim mode: the Nut-Market is always one tap away, so Jim can trade the moment news breaks
+    this.marketBtn = null;
+    if (session.jimMode) {
+      this.marketBtn = makeIconButton(this, MARKET_BTN.x, MARKET_BTN.y, JIM_STOCK_ICONS, () => this.onMarket?.('market'), 100, 16);
+      const lb = this.add.text(0, 50, 'Market', textStyle(20, { color: '#ffc93c' })).setOrigin(0.5);
+      this.marketBtn.root.add(lb);
+    }
     this.purseIcon = this.add.image(200, PACK_Y, TEX2.purse).setDisplaySize(78, 78);
     this.purseText = this.add.text(244, PACK_Y, '', textStyle(48, { color: '#fff1a8' })).setOrigin(0, 0.5);
     this.cocoaIcon = this.add.image(410, PACK_Y, toolKey('cocoa')).setDisplaySize(66, 66);
@@ -288,6 +300,7 @@ export class HudScene extends Phaser.Scene {
   /** A red BREAKING NEWS banner under the ticker tape for a few seconds. */
   showNews(t: number, pctMove: number) {
     this.newsObjs.forEach((o) => o.destroy());
+    this.newsObjs = [];
     const story = NEWS_STORIES[t];
     if (!story) return;
     const y = 262;
@@ -306,14 +319,19 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(48);
     if (head.height > 96) head.setScale(96 / head.height);
-    const all = [g, tag, mv, head];
-    this.newsObjs = all;
+    const hint = this.add.text(990, y + 36, 'Tap to trade \u25b6', textStyle(18, { color: '#ffc93c' })).setOrigin(1, 0.5).setDepth(48);
+    const hit = this.add.zone(576, y, 860, 104).setInteractive({ useHandCursor: true }).setDepth(49);
+    hit.on('pointerup', () => this.onMarket?.(tg.length === 1 ? 'detail' : 'news', tg[0]));
+    const all = [g, tag, mv, head, hint];
+    this.newsObjs = [...all, hit];
+    if (this.marketBtn) this.tweens.add({ targets: this.marketBtn.root, scale: 1.18, duration: 260, yoyo: true, repeat: 5 });
     all.forEach((o) => o.setAlpha(0));
     this.tweens.add({ targets: all, alpha: 1, duration: 220 });
     this.tweens.add({ targets: tag, scale: 1.08, duration: 380, yoyo: true, repeat: 3 });
     audio.sfx('bell');
     this.time.delayedCall(5000, () => {
       if (this.newsObjs[0] !== g) return;
+      hit.destroy();
       this.tweens.add({ targets: all, alpha: 0, duration: 300, onComplete: () => all.forEach((o) => o.destroy()) });
     });
   }
