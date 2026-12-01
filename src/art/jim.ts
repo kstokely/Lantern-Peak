@@ -1208,9 +1208,89 @@ function squirrelPortrait(hero: Exclude<HeroId, 'juniper'>): SheetSpec {
   });
 }
 
-/** Boot-time extras for Jim mode that never collide with normal keys (Jim's own portrait). */
+/** Boot-time extras for Jim mode that never collide with normal keys (Jim's portrait, Nut-Market icons). */
 export function buildJimExtras(): { sheets: SheetSpec[] } {
-  return { sheets: [single(JIM_PORTRAIT_KEY, PORTRAIT, PORTRAIT, drawJimPortrait)] };
+  return { sheets: [single(JIM_PORTRAIT_KEY, PORTRAIT, PORTRAIT, drawJimPortrait), stockIcons()] };
+}
+
+/** Nut-Market logos, 96x96 frames: 0 onion soup, 1 squirrel meat bagel, 2 sleepy peanuts, 3 spring trap, 4 squirrel healthcare. */
+export const JIM_STOCK_ICONS = 'jim-stocks';
+
+function stockIcons(): SheetSpec {
+  return makeSheet(JIM_STOCK_ICONS, 96, 96, 5, (ctx, i) => {
+    groundShadow(ctx, 48, 88, 34, 5);
+    if (i === 0) {
+      // a can of onion soup with a red and white label and an onion on it
+      const can = (c: Ctx) => roundRect(c, 22, 14, 52, 70, 8);
+      inked(ctx, can, '#c9ced6', 3.5);
+      clipped(ctx, can, () => {
+        fillPath(ctx, (c) => c.rect(20, 26, 56, 26), '#d8352a');
+        fillPath(ctx, (c) => c.rect(20, 52, 56, 22), '#f6f1e6');
+      });
+      strokePath(ctx, (c) => { c.moveTo(22, 26); c.lineTo(74, 26); c.moveTo(22, 74); c.lineTo(74, 74); }, INK, 2.5);
+      inked(ctx, (c) => ellipse(c, 48, 14, 26, 5), '#e4e8ee', 3);
+      const onion = (c: Ctx) => { c.moveTo(48, 46); c.bezierCurveTo(34, 50, 36, 70, 48, 70); c.bezierCurveTo(60, 70, 62, 50, 48, 46); c.closePath(); };
+      inked(ctx, onion, '#e8b36a', 2.5);
+      strokePath(ctx, (c) => { c.moveTo(48, 46); c.lineTo(48, 40); c.moveTo(48, 50); c.quadraticCurveTo(42, 60, 48, 69); }, '#8a5a2a', 2);
+      ctx.fillStyle = '#fff8ea';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('SOUP', 48, 39);
+    } else if (i === 1) {
+      // a bagel sandwich with a slab of (squirrel) meat and a tail poking out
+      const tail = (c: Ctx) => { c.moveTo(70, 52); c.bezierCurveTo(92, 44, 94, 16, 76, 14); c.bezierCurveTo(84, 26, 78, 40, 64, 46); c.closePath(); };
+      inked(ctx, tail, '#9a9aa6', 3);
+      inked(ctx, (c) => ellipse(c, 46, 62, 36, 14), '#d79a52', 3.5);
+      inked(ctx, (c) => ellipse(c, 46, 54, 37, 7), '#b5544a', 3);
+      fillPath(ctx, (c) => ellipse(c, 46, 54, 36, 3), '#7fbf5a');
+      inked(ctx, (c) => ellipse(c, 46, 42, 36, 16), '#e0a75e', 3.5);
+      inked(ctx, (c) => ellipse(c, 46, 38, 9, 4), '#b07a3a', 2.5);
+      for (const [x, y] of [[26, 34], [34, 46], [60, 32], [66, 44], [46, 50], [52, 28]] as [number, number][]) fillPath(ctx, (c) => ellipse(c, x, y, 2.4, 1.3, 0.4), '#fff4d6');
+    } else if (i === 2) {
+      // a sleepy peanut under a night-time green glow, with a moon and Zzz
+      softGlow(ctx, 44, 54, 40, '#5fe0a0', 0.45);
+      const nut = (c: Ctx) => {
+        c.moveTo(30, 26);
+        c.bezierCurveTo(14, 30, 16, 52, 30, 52);
+        c.bezierCurveTo(22, 64, 30, 84, 46, 82);
+        c.bezierCurveTo(64, 80, 66, 60, 52, 52);
+        c.bezierCurveTo(60, 40, 52, 22, 30, 26);
+        c.closePath();
+      };
+      inked(ctx, nut, '#d9a865', 3.5);
+      for (const [x, y] of [[30, 36], [38, 44], [36, 66], [46, 72], [50, 62]] as [number, number][]) fillPath(ctx, (c) => circle(c, x, y, 1.8), '#b07e45');
+      // closed sleepy eyes
+      strokePath(ctx, (c) => { c.moveTo(28, 60); c.quadraticCurveTo(32, 63, 36, 60); c.moveTo(42, 62); c.quadraticCurveTo(46, 65, 50, 62); }, INK, 2.5);
+      // crescent moon: a disc with a bite taken out of it
+      fillPath(ctx, (c) => circle(c, 72, 22, 12), '#f4e27a');
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      fillPath(ctx, (c) => circle(c, 79, 16, 11), '#000');
+      ctx.restore();
+      ctx.fillStyle = '#1f6f4a';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillText('Z', 60, 50);
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('z', 72, 42);
+    } else if (i === 3) {
+      // a spring trap: wooden base, steel bar and coil, a peanut on the trigger
+      inked(ctx, (c) => roundRect(c, 10, 52, 76, 28, 5), '#c48a4a', 3.5);
+      strokePath(ctx, (c) => { c.moveTo(16, 62); c.lineTo(80, 62); c.moveTo(16, 71); c.lineTo(80, 71); }, rgba('#7a4d22', 0.5), 2);
+      strokePath(ctx, (c) => { c.moveTo(22, 56); c.lineTo(22, 30); c.lineTo(74, 30); c.lineTo(74, 56); }, INK, 7);
+      strokePath(ctx, (c) => { c.moveTo(22, 56); c.lineTo(22, 30); c.lineTo(74, 30); c.lineTo(74, 56); }, '#c3c9d3', 3.5);
+      for (let k = 0; k < 4; k++) inked(ctx, (c) => ellipse(c, 40 + k * 5, 56, 3, 6), '#9aa3b0', 2);
+      inked(ctx, (c) => roundRect(c, 56, 54, 16, 6, 2), '#e9c46a', 2);
+      inked(ctx, (c) => ellipse(c, 64, 50, 7, 4.5), '#d9a865', 2.5);
+    } else {
+      // squirrel healthcare: a first-aid shield with a red cross and a little tail
+      const tail = (c: Ctx) => { c.moveTo(68, 70); c.bezierCurveTo(94, 64, 94, 30, 74, 28); c.bezierCurveTo(84, 42, 80, 56, 64, 62); c.closePath(); };
+      inked(ctx, tail, '#c8642c', 3);
+      const shield = (c: Ctx) => { c.moveTo(16, 18); c.lineTo(72, 18); c.lineTo(72, 50); c.quadraticCurveTo(72, 74, 44, 84); c.quadraticCurveTo(16, 74, 16, 50); c.closePath(); };
+      inked(ctx, shield, '#fbfbfd', 3.5);
+      fillPath(ctx, (c) => { c.rect(38, 28, 12, 40); c.rect(24, 42, 40, 12); }, '#d8352a');
+      strokePath(ctx, (c) => { c.moveTo(38, 28); c.lineTo(50, 28); c.lineTo(50, 42); c.lineTo(64, 42); c.lineTo(64, 54); c.lineTo(50, 54); c.lineTo(50, 68); c.lineTo(38, 68); c.lineTo(38, 54); c.lineTo(24, 54); c.lineTo(24, 42); c.lineTo(38, 42); c.closePath(); }, INK, 2);
+    }
+  });
 }
 
 

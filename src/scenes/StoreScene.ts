@@ -13,7 +13,8 @@ import { audio } from '../core/audio';
 import { LINES, LineId } from '../core/lines';
 import { hatItemsFor, storeItemsFor } from '../core/store';
 import { JIM_LINES } from '../core/jimText';
-import { NUT_STOCKS, lastChange, portfolioCost, portfolioValue } from '../core/nutMarket';
+import { NUT_STOCKS, STOCKS_PER_PAGE, lastChange, portfolioCost, portfolioValue } from '../core/nutMarket';
+import { JIM_STOCK_ICONS } from '../art/jim';
 import { addPanel, addText, confetti, makeButton, makeIconButton, makeMuteButton, textStyle, wobble } from '../core/ui';
 import { makeBubble } from '../minigames/widgets';
 
@@ -56,6 +57,7 @@ export class StoreScene extends Phaser.Scene {
   private closing = false;
   private jobRunning = false;
   private trades = 0;
+  private marketPage = 0;
 
   constructor() {
     super('Store');
@@ -72,6 +74,7 @@ export class StoreScene extends Phaser.Scene {
     this.closing = false;
     this.jobRunning = false;
     this.trades = 0;
+    this.marketPage = 0;
   }
 
   create() {
@@ -203,24 +206,35 @@ export class StoreScene extends Phaser.Scene {
     const head = this.add.container(0, 0);
     const value = portfolioValue(m);
     const gain = value - portfolioCost(m);
-    head.add(this.add.text(80, 168, `Day ${m.day}  ·  prices move each time Jim levels up`, textStyle(28)).setOrigin(0, 0.5));
+    head.add(this.add.text(80, 168, `Day ${m.day} · moves when Jim levels up`, textStyle(28)).setOrigin(0, 0.5));
+    const pages = Math.ceil(NUT_STOCKS.length / STOCKS_PER_PAGE);
+    const pg = makeButton(this, 652, 166, 196, 60, `Page ${this.marketPage + 1}/${pages} ▶`, () => {
+      this.marketPage = (this.marketPage + 1) % pages;
+      audio.sfx('click');
+      this.showTab(3);
+    }, 26, 0xb8a0d8);
+    head.add(pg.root);
     const pv = this.add
       .text(1200, 168, `Shares: ${value} nuts${value > 0 ? ` (${gain >= 0 ? '+' : ''}${gain})` : ''}`, textStyle(30, { color: gain > 0 ? '#a8f0b4' : gain < 0 ? '#ffb4a8' : '#fff1a8' }))
       .setOrigin(1, 0.5);
     head.add(pv);
     out.push(head);
-    const icons = [TEX2.looseGem, toolKey(session.flurryTool), toolKey('cocoa'), TEX2.looseGem];
-    NUT_STOCKS.forEach((st, i) => {
-      const y = 252 + i * 122;
+    // logos: the herring tin, the live trap and a hot sauce bottle reuse shop art; the rest are drawn for the market
+    const icons: [string, number][] = [
+      [toolKey('cocoa'), 0], [JIM_STOCK_ICONS, 0], [JIM_STOCK_ICONS, 1], [JIM_STOCK_ICONS, 2],
+      [JIM_STOCK_ICONS, 3], [toolKey(session.flurryTool), 0], [JIM_STOCK_ICONS, 4], [hatKey(2), 0],
+    ];
+    const first = this.marketPage * STOCKS_PER_PAGE;
+    NUT_STOCKS.slice(first, first + STOCKS_PER_PAGE).forEach((st, r) => {
+      const i = first + r;
+      const y = 252 + r * 122;
       const c = this.add.container(0, 0);
       const g = this.add.graphics();
       g.fillStyle(0x1d1a3a, 0.35).fillRoundedRect(76, y - 50, 1140, 112, 24);
       g.fillStyle(0xfff8ea, 1).fillRoundedRect(70, y - 56, 1140, 112, 24);
       g.lineStyle(5, 0x1d1a3a, 1).strokeRoundedRect(70, y - 56, 1140, 112, 24);
       c.add(g);
-      const ic = this.add.image(128, y, icons[i]).setDisplaySize(84, 84);
-      if (i === 3) ic.setTint(0xffd23c);
-      c.add(ic);
+      c.add(this.add.image(128, y, icons[i][0], icons[i][1]).setDisplaySize(84, 84));
       c.add(this.add.text(186, y - 22, st.ticker, textStyle(38, { color: INK, stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0, 0.5));
       const nm = this.add.text(186, y + 24, st.name, textStyle(26, { color: '#4a4368', stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0, 0.5);
       if (nm.width > 300) nm.setScale(300 / nm.width);
@@ -249,12 +263,12 @@ export class StoreScene extends Phaser.Scene {
       sp.lineStyle(5, trend > 0 ? 0x2f8f57 : trend < 0 ? 0xd8352a : 0x6d6690, 1);
       sp.beginPath();
       h.forEach((v, k) => {
-        const px = h.length === 1 ? sx + sw / 2 : sx + (k / (h.length - 1)) * sw;
+        const px = h.length === 1 ? sx : sx + (k / (h.length - 1)) * sw;
         const py = hi === lo ? y : y + 28 - ((v - lo) / (hi - lo)) * 56;
         if (k === 0) sp.moveTo(px, py);
         else sp.lineTo(px, py);
       });
-      if (h.length === 1) sp.lineTo(sx + sw / 2 + 1, y);
+      if (h.length === 1) sp.lineTo(sx + sw, y); // a new listing: flat line
       sp.strokePath();
       c.add(sp);
       // holdings

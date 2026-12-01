@@ -14,11 +14,18 @@ export interface NutStock {
 }
 
 export const NUT_STOCKS: readonly NutStock[] = [
-  { ticker: 'ACRN', name: 'Acorn Index Fund', base: 20, drift: 0.02, vol: 0.06 },
-  { ticker: 'TRAP', name: 'Squirrel Trap Co.', base: 40, drift: 0.03, vol: 0.16 },
-  { ticker: 'HRNG', name: 'Herring Futures', base: 25, drift: 0.01, vol: 0.24 },
-  { ticker: 'GOLD', name: 'Golden Acorn (meme)', base: 8, drift: 0.05, vol: 0.5 },
+  { ticker: 'TINS', name: 'Kipper & Sons Tinned Fish', base: 25, drift: 0.02, vol: 0.06 },
+  { ticker: 'SOUP', name: 'Canned Onion Soup Co.', base: 15, drift: 0.015, vol: 0.08 },
+  { ticker: 'BGL', name: 'Squirrel Meat Bagels', base: 12, drift: 0.04, vol: 0.45 },
+  { ticker: 'NYQP', name: 'NyQuil Peanuts', base: 18, drift: 0.03, vol: 0.2 },
+  { ticker: 'SNAP', name: 'Spring Trap Works', base: 30, drift: 0.03, vol: 0.14 },
+  { ticker: 'LIVE', name: 'Humane Live Traps', base: 35, drift: 0.025, vol: 0.12 },
+  { ticker: 'SQHC', name: 'Squirrel Healthcare', base: 45, drift: 0.02, vol: 0.25 },
+  { ticker: 'HOTS', name: 'Hot Sauce Holdings', base: 20, drift: 0.035, vol: 0.18 },
 ];
+
+/** Stocks shown per page of the Nut-Market tab. */
+export const STOCKS_PER_PAGE = 4;
 
 /** Price points kept per stock for the little chart. */
 export const MARKET_HISTORY = 12;

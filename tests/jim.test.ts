@@ -303,8 +303,8 @@ describe('Jim mode trading post and Nut-Market', () => {
     const raw = JSON.stringify({
       version: 2,
       profiles: [
-        { id: 'a', name: 'Jim', grade: 4, jimMode: true, market: { day: 3, prices: [5, -2, 'x', 1e9], shares: [1, 500, 0, 2], cost: [9, 9, 9, 9], history: [[4, 5], 'bad', [], [1, 2, 3]] } },
-        { id: 'b', name: 'Kid', grade: 2, market: { day: 3, prices: [1, 1, 1, 1], shares: [9, 9, 9, 9], cost: [0, 0, 0, 0], history: [[], [], [], []] } },
+        { id: 'a', name: 'Jim', grade: 4, jimMode: true, market: { day: 3, prices: [5, -2, 'x', 1e9, 10, 10, 10, 10], shares: [1, 500, 0, 2, 0, 0, 0, 0], cost: [9, 9, 9, 9, 0, 0, 0, 0], history: [[4, 5], 'bad', [], [1, 2, 3], [], [], [], []] } },
+        { id: 'b', name: 'Kid', grade: 2, market: { day: 3, prices: [1, 1, 1, 1, 1, 1, 1, 1], shares: [9, 9, 9, 9, 9, 9, 9, 9], cost: [0, 0, 0, 0, 0, 0, 0, 0], history: [[], [], [], [], [], [], [], []] } },
         { id: 'c', name: 'Jim2', grade: 4, jimMode: true, market: 'junk' },
       ],
     });
@@ -320,5 +320,11 @@ describe('Jim mode trading post and Nut-Market', () => {
     m.history.forEach((h, i) => expect(h[h.length - 1]).toBe(m.prices[i]));
     expect(s.profiles[1].market).toBeUndefined();
     expect(s.profiles[2].market).toEqual(cleanMarket(undefined));
+  });
+
+  it("Keith's eight Nut-Market stocks: unique tickers, sane prices", () => {
+    expect(NUT_STOCKS.map((s) => s.ticker)).toEqual(['TINS', 'SOUP', 'BGL', 'NYQP', 'SNAP', 'LIVE', 'SQHC', 'HOTS']);
+    expect(new Set(NUT_STOCKS.map((s) => s.ticker)).size).toBe(8);
+    for (const st of NUT_STOCKS) expect(st.base).toBeGreaterThan(0);
   });
 });
