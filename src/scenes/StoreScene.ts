@@ -1,5 +1,7 @@
 // Marlow's Trading Post: big item cards, the gem purse, confirm-then-buy, cocoa and hats.
 // Opened over the paused World (from the Trail stall) or from the Map.
+import { syncTheme } from '../art/theme';
+import { lineText, themeText } from '../core/jimText';
 import Phaser from 'phaser';
 import { ANIM, HeroId, TEX, TEX2, friendKey, hatKey, toolKey } from '../art/keys';
 import { MAX_COCOA, NUM_ZONES, miniGameSceneKey } from '../types';
@@ -9,7 +11,7 @@ import { addHeroSprite, heroHat, playHero } from '../core/heroArt';
 import { session } from '../core/session';
 import { audio } from '../core/audio';
 import { LINES, LineId } from '../core/lines';
-import { HAT_ITEMS, STORE_ITEMS } from '../core/store';
+import { HAT_ITEMS, storeItemsFor } from '../core/store';
 import { addPanel, addText, confetti, makeButton, makeIconButton, makeMuteButton, textStyle, wobble } from '../core/ui';
 import { makeBubble } from '../minigames/widgets';
 
@@ -73,6 +75,7 @@ export class StoreScene extends Phaser.Scene {
       this.scene.start('Profiles');
       return;
     }
+    syncTheme(this, session.jimMode);
     audio.setMusic('shop');
     this.add.rectangle(640, 480, 1280, 960, 0x5a3320);
     this.add.image(640, 480, TEX2.shopBg).setDisplaySize(1280, 960);
@@ -102,7 +105,7 @@ export class StoreScene extends Phaser.Scene {
       this.tabs.push(b);
     });
     // Odd jobs: always available, unlimited; a child who spent every gem can always earn more
-    const job = makeButton(this, 1000, 905, 250, 100, 'Odd job:\nearn gems', () => this.oddJob(), 30, 0x8fd18a);
+    const job = makeButton(this, 1000, 905, 250, 100, themeText('Odd job:\nearn gems'), () => this.oddJob(), 30, 0x8fd18a);
     this.tweens.add({ targets: job.root, scale: 1.05, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.showTab(this.tab);
     this.time.delayedCall(350, () => this.marlowSays('m_welcome'));
@@ -148,7 +151,8 @@ export class StoreScene extends Phaser.Scene {
         } as CardSpec;
       });
     }
-    const items = this.tab === 0 ? STORE_ITEMS.slice(0, 6) : STORE_ITEMS.slice(6);
+    const all = storeItemsFor(session.jimMode);
+    const items = this.tab === 0 ? all.slice(0, 6) : all.slice(6);
     return items.map((it) => {
       const avail = session.isAvailable(it.litCamp);
       const cocoa = it.id === 'cocoa';
@@ -285,7 +289,7 @@ export class StoreScene extends Phaser.Scene {
     const c = this.dialogFrame(s.icon);
     const have = session.purse;
     c.add(this.add.text(640, 400, `Buy ${s.name}?`, textStyle(48, { color: INK, stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0.5));
-    c.add(this.add.text(640, 470, `It costs ${s.price} gems.`, textStyle(40, { color: '#4a4368', stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0.5));
+    c.add(this.add.text(640, 470, themeText(`It costs ${s.price} gems.`), textStyle(40, { color: '#4a4368', stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0.5));
     c.add(this.add.text(640, 530, `${have} - ${s.price} = ${have - s.price} left`, textStyle(40, { color: '#4a4368', stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0.5));
     const yes = makeButton(this, 500, 668, 260, 120, 'Yes!', () => this.doBuy(s), 48, 0x8fd18a);
     const no = makeButton(this, 780, 668, 260, 120, 'No', () => this.closeDialog(), 48, 0xb8a0d8);
@@ -296,7 +300,7 @@ export class StoreScene extends Phaser.Scene {
     const c = this.dialogFrame(s.icon);
     const have = session.purse;
     const need = s.price - have;
-    c.add(this.add.text(640, 400, `You need ${need} more gem${need === 1 ? '' : 's'}.`, textStyle(46, { color: INK, stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0.5));
+    c.add(this.add.text(640, 400, themeText(`You need ${need} more gem${need === 1 ? '' : 's'}.`), textStyle(46, { color: INK, stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0.5));
     c.add(this.add.text(640, 470, `${s.name} costs ${s.price}. You have ${have}.`, textStyle(38, { color: '#4a4368', stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0.5));
     c.add(this.add.text(640, 540, `${s.price} - ${have} = ${need}`, textStyle(48, { color: '#e8472b', stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0.5));
     const ok = makeButton(this, 640, 668, 300, 120, 'OK', () => this.closeDialog(), 48);
@@ -374,6 +378,7 @@ export class StoreScene extends Phaser.Scene {
     this.bubble?.destroy();
     this.bubbleTimer?.remove();
     if (voice) audio.voice(voice);
+    text = lineText(voice, text);
     const b = makeBubble(this, x, this.dialog ? y + 24 : y, text, 880, 34).setDepth(60);
     this.bubble = b;
     b.setScale(0.6);

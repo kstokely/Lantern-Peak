@@ -17,7 +17,7 @@ import type { ToolId } from '../art/keys';
 import { heroUnlocked, unlockedHeroes } from './heroes';
 import { effectiveDadLevel, effectiveLevel, recordDadResult, recordResult } from '../math/adaptive';
 import { getProfile, MAX_PURSE, persist, save } from './save';
-import { HAT_ITEMS, STORE_ITEMS, StoreItem, campLit, storeItem } from './store';
+import { HAT_ITEMS, StoreItem, campLit, storeItem, storeItemsFor } from './store';
 
 /** Gems earned per thing (design.md "Gems are money"). */
 export const EARN = { loose: 1, frost: 5, round: 2, flurry: 10, camp: 20 } as const;
@@ -30,8 +30,9 @@ export const ODD_JOB_ROUNDS = 3;
 export const ODD_JOB_GAMES: MiniGameId[] = ['coinShop', 'gemSort', 'clockTower', 'iceBridge', 'snowScale', 'pieShare', 'trailFriend'];
 
 /** The mini game for odd job number n (Dad Lab for Dad-mode profiles). Pure. */
-export function oddJobGame(n: number, dadMode: boolean): MiniGameId {
+export function oddJobGame(n: number, dadMode: boolean, jimMode = false): MiniGameId {
   if (dadMode) return 'dadLab';
+  if (jimMode) return 'jimLab';
   const k = ODD_JOB_GAMES.length;
   return ODD_JOB_GAMES[((Math.floor(n) % k) + k) % k];
 }
@@ -134,6 +135,38 @@ class Session {
     return change;
   }
 
+  // ---------- hidden Jim mode ----------
+
+  /** True when the current profile is a Jim-mode profile (Jim Lab everywhere, squirrel theme). */
+  get jimMode(): boolean {
+    return this.profile?.jimMode === true;
+  }
+
+  /** Jim level inside a camp (zone offset added, no cap). */
+  jimLevelIn(zone: number): number {
+    return effectiveDadLevel(this.profile?.jim?.level ?? 1, zone);
+  }
+
+  /** The tool that lets the hero meet Flurries: the Chime Bell, or the Squirrel Trap in Jim mode. */
+  get flurryTool(): ToolId {
+    return this.jimMode ? 'squirrelTrap' : 'chimeBell';
+  }
+
+  /** Records one Jim Lab problem (same ladder rules as Dad Lab). First try earns EARN.round. */
+  recordJimAnswer(firstTry: boolean): -1 | 0 | 1 {
+    const p = this.profile;
+    if (!p) return 0;
+    const { progress, change } = recordDadResult(p.jim ?? { level: 1, streak: 0, misses: 0 }, firstTry);
+    p.jim = progress;
+    p.stats.answered++;
+    if (firstTry) {
+      p.stats.firstTry++;
+      p.purse = Math.min(MAX_PURSE, p.purse + EARN.round);
+    }
+    this.changed();
+    return change;
+  }
+
   strandLevel(strand: Strand): number {
     return this.profile?.strands[strand].level ?? 1;
   }
@@ -209,7 +242,7 @@ class Session {
 
   /** The mini game for the next odd job (advances the rotation). */
   nextOddJob(): MiniGameId {
-    return oddJobGame(this.oddJobs++, this.dadMode);
+    return oddJobGame(this.oddJobs++, this.dadMode, this.jimMode);
   }
 
   /** An odd job was finished: pays ODD_JOB_PAY (rounds already paid EARN.round each). Never counts as a present. */
@@ -326,7 +359,7 @@ class Session {
 
   /** The store's stock with per-item state (all items; `available` false = locked until a camp is lit). */
   stock(): StockEntry[] {
-    return STORE_ITEMS.map((item) => ({
+    return storeItemsFor(this.jimMode).map((item) => ({
       item,
       available: this.isAvailable(item.litCamp),
       owned: item.id === 'cocoa' ? this.cocoa >= MAX_COCOA : this.has(item.id),
@@ -337,7 +370,7 @@ class Session {
   buy(id: ToolId): BuyResult {
     const p = this.profile;
     if (!p) return 'none';
-    const item = storeItem(id);
+    const item = storeItem(id, this.jimMode);
     if (!item) return 'none';
     if (!this.isAvailable(item.litCamp)) return 'locked';
     if (id === 'cocoa') {

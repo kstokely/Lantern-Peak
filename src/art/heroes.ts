@@ -193,37 +193,37 @@ interface Rig {
 }
 
 /** Squash/stretch about the feet, then the in-frame lift. */
-function frameXf(ctx: Ctx, p: HeroPose): void {
+export function frameXf(ctx: Ctx, p: HeroPose): void {
   ctx.translate(W / 2, GY);
   ctx.scale(p.sx, p.sy);
   ctx.translate(0, -p.lift);
   ctx.translate(-W / 2, -GY);
 }
 
-function upperXf(ctx: Ctx, p: HeroPose, pivot: [number, number]): void {
+export function upperXf(ctx: Ctx, p: HeroPose, pivot: [number, number]): void {
   ctx.translate(pivot[0], pivot[1]);
   ctx.rotate(p.lean);
   ctx.translate(-pivot[0], -pivot[1]);
   ctx.translate(0, p.bob);
 }
 
-function headXf(ctx: Ctx, p: HeroPose, neck: [number, number]): void {
+export function headXf(ctx: Ctx, p: HeroPose, neck: [number, number]): void {
   ctx.translate(neck[0], neck[1]);
   ctx.rotate(p.headTilt);
   ctx.translate(-neck[0], -neck[1]);
 }
 
-function rotAbout(x: number, y: number, cx: number, cy: number, a: number): [number, number] {
+export function rotAbout(x: number, y: number, cx: number, cy: number, a: number): [number, number] {
   const dx = x - cx;
   const dy = y - cy;
   return [cx + Math.cos(a) * dx - Math.sin(a) * dy, cy + Math.sin(a) * dx + Math.cos(a) * dy];
 }
 
-function accentTones(a: string): { dark: string; light: string } {
+export function accentTones(a: string): { dark: string; light: string } {
   return { dark: mix(mix(a, INK, 0.3), VIOLET[0], 0.15), light: mix(a, WARM[4], 0.5) };
 }
 
-function eye(ctx: Ctx, x: number, y: number, rx: number, ry: number, mode: HeroPose['eyes']): void {
+export function eye(ctx: Ctx, x: number, y: number, rx: number, ry: number, mode: HeroPose['eyes']): void {
   if (mode === 'open') {
     fillPath(ctx, (c) => ellipse(c, x, y, rx, ry), INK2);
     fillPath(ctx, (c) => circle(c, x - rx * 0.3, y - ry * 0.38, rx * 0.42), CREAM);
@@ -238,7 +238,7 @@ function eye(ctx: Ctx, x: number, y: number, rx: number, ry: number, mode: HeroP
 }
 
 /** Small open mouth (grin / open / o) used by several heroes. */
-function openMouth(ctx: Ctx, x: number, y: number, mode: HeroPose['mouth'], s = 1): void {
+export function openMouth(ctx: Ctx, x: number, y: number, mode: HeroPose['mouth'], s = 1): void {
   if (mode === 'o') {
     inked(ctx, (c) => ellipse(c, x, y + 2 * s, 3.4 * s, 4 * s), mix(BERRY[0], INK, 0.3), 1.3);
     return;
@@ -255,7 +255,7 @@ function openMouth(ctx: Ctx, x: number, y: number, mode: HeroPose['mouth'], s = 
 }
 
 /** Arm: ink-outlined capsule from the shoulder plus a round paw. Returns the paw centre. */
-function arm(ctx: Ctx, sx: number, sy: number, ang: number, len: number, w: number, col: string, paw: string, lw = 4): [number, number] {
+export function arm(ctx: Ctx, sx: number, sy: number, ang: number, len: number, w: number, col: string, paw: string, lw = 4): [number, number] {
   const ex = sx + Math.sin(ang) * len;
   const ey = sy + Math.cos(ang) * len;
   const path = (c: Ctx) => { c.moveTo(sx, sy); c.lineTo(ex, ey); };
@@ -266,7 +266,7 @@ function arm(ctx: Ctx, sx: number, sy: number, ang: number, len: number, w: numb
 }
 
 /** A tapered scarf / neckerchief tail streaming from (x0, y0), flapping with the pose. */
-function accentTail(ctx: Ctx, p: HeroPose, x0: number, y0: number, len: number, phase: number, col: string, dark: string, w0 = 6, w1 = 4.5): void {
+export function accentTail(ctx: Ctx, p: HeroPose, x0: number, y0: number, len: number, phase: number, col: string, dark: string, w0 = 6, w1 = 4.5): void {
   const n = 5;
   const pts: [number, number][] = [];
   const lift = p.scarfLift;

@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import { ANIM, SCARF_COLOURS, TEX, bgKey, juniperAnim, juniperKey } from '../art/keys';
 import { ensureZoneArt, releaseZoneArt } from '../art';
+import { JIM_PORTRAIT_KEY, syncTheme } from '../art/theme';
 import { addHeroFigure } from '../core/heroArt';
 import { Grade, Profile } from '../types';
 import { createProfile, deleteProfile, MAX_NAME, MAX_PROFILES, save } from '../core/save';
@@ -21,6 +22,7 @@ export class ProfilesScene extends Phaser.Scene {
 
   create() {
     audio.setMusic('menu');
+    syncTheme(this, false); // the player list always shows the normal art (Jim's card uses his own portrait)
     ensureZoneArt(this, 0);
     releaseZoneArt(this, 0, [0]);
     this.add.image(640, 480, bgKey(0, 'sky'));
@@ -68,13 +70,15 @@ export class ProfilesScene extends Phaser.Scene {
       session.select(p.id);
       this.scene.start('Map');
     });
-    const goat = addHeroFigure(this, x, y + 40, p.hero, p.scarf, 0.85);
+    const goat = p.jimMode
+      ? this.add.image(x, y + 40, JIM_PORTRAIT_KEY).setOrigin(0.5, 1).setScale(1.05)
+      : addHeroFigure(this, x, y + 40, p.hero, p.scarf, 0.85);
     const name = addText(this, x, y + 80, p.name, 44);
     if (name.width > 300) name.setScale(300 / name.width);
     const gems = p.zones.reduce((a, z) => a + z.gems.filter(Boolean).length, 0);
     const badge: Phaser.GameObjects.GameObject[] = [];
-    const lead = p.dadMode ? `Dad Lv ${p.dad?.level ?? 1}` : `${GRADE_LABEL[p.grade - 1]} grade`;
-    const info = addText(this, x, y + 130, `${lead} · ${gems} gems`, 36, { color: '#eec07a' });
+    const lead = p.dadMode ? `Dad Lv ${p.dad?.level ?? 1}` : p.jimMode ? `Jim Lv ${p.jim?.level ?? 1}` : `${GRADE_LABEL[p.grade - 1]} grade`;
+    const info = addText(this, x, y + 130, `${lead} · ${gems} ${p.jimMode ? 'nuts' : 'gems'}`, 36, { color: '#eec07a' });
     if (info.width > 310) info.setScale(310 / info.width);
     if (p.dadMode) {
       // small "Dad mode" badge in the card's top-left corner
@@ -82,6 +86,12 @@ export class ProfilesScene extends Phaser.Scene {
       bg.fillStyle(0x040a06, 1).fillRoundedRect(x - 150, y - 160, 150, 40, 10);
       bg.lineStyle(3, 0x55ff88, 1).strokeRoundedRect(x - 150, y - 160, 150, 40, 10);
       const t = this.add.text(x - 75, y - 140, 'Dad mode', { fontFamily: '"Consolas","Menlo","Courier New",monospace', fontSize: '24px', color: '#7dff9a', resolution: 2 }).setOrigin(0.5);
+      badge.push(bg, t);
+    } else if (p.jimMode) {
+      const bg = this.add.graphics();
+      bg.fillStyle(0x5a3320, 1).fillRoundedRect(x - 150, y - 160, 150, 40, 10);
+      bg.lineStyle(3, 0xd9a066, 1).strokeRoundedRect(x - 150, y - 160, 150, 40, 10);
+      const t = this.add.text(x - 75, y - 140, 'Jim mode', { fontFamily: '"Consolas","Menlo","Courier New",monospace', fontSize: '24px', color: '#ffd9a0', resolution: 2 }).setOrigin(0.5);
       badge.push(bg, t);
     }
     const del = this.add.container(x + 140, y - 140);
@@ -148,7 +158,8 @@ export class ProfilesScene extends Phaser.Scene {
       placeholder.setVisible(!name);
       caret.x = -296 + nameText.width;
       go.setEnabled(name.length > 0);
-      showDad(name.trim().toLowerCase() === 'dad');
+      const secret = name.trim().toLowerCase();
+      showDad(secret === 'dad' ? 'Dad' : secret === 'jim' ? 'Jim' : null);
     };
     const typeLetter = (ch: string) => {
       if (name.length >= MAX_NAME) return wobble(this, field);
@@ -164,6 +175,13 @@ export class ProfilesScene extends Phaser.Scene {
     const goat = this.add.sprite(1060, 340, juniperKey(scarf), 0).setOrigin(0.5, 1).setScale(0.95);
     goat.play(juniperAnim(ANIM.idle, scarf));
     L.add(goat);
+    // hidden Jim mode: typing "Jim" swaps the goat preview for Jim's portrait
+    const jimImg = this.add.image(1060, 340, JIM_PORTRAIT_KEY).setOrigin(0.5, 1).setScale(1.25).setVisible(false);
+    L.add(jimImg);
+    const jimPreview = (on: boolean) => {
+      jimImg.setVisible(on);
+      goat.setVisible(!on);
+    };
 
     // letter keyboard (alphabetical rows for young readers)
     const rows = ['ABCDEFGHIJ', 'KLMNOPQRST', 'UVWXYZ'];
@@ -193,7 +211,7 @@ export class ProfilesScene extends Phaser.Scene {
     let dadSel = false;
     const drawGrade = () => {
       const gx = dadSel ? DAD_X : gradeX(grade);
-      gradeRing.clear().lineStyle(10, dadSel ? 0x55ff88 : 0xffc93c, 1).strokeRoundedRect(gx - 86, 730 - 62, 172, 124, 30);
+      gradeRing.clear().lineStyle(10, dadSel ? (secretLabel === 'Jim' ? 0xd9a066 : 0x55ff88) : 0xffc93c, 1).strokeRoundedRect(gx - 86, 730 - 62, 172, 124, 30);
     };
     ([1, 2, 3, 4] as Grade[]).forEach((g) => {
       const b = makeButton(this, gradeX(g), 730, 156, 110, GRADE_LABEL[g - 1], () => {
@@ -203,12 +221,28 @@ export class ProfilesScene extends Phaser.Scene {
       }, 48);
       L.add(b.root);
     });
-    const showDad = (on: boolean) => {
-      if (on && !dadBtn) {
-        const b = makeButton(this, DAD_X, 730, 156, 110, 'Dad', () => {
+    // the secret option's label: 'Dad' (Dad mode) or 'Jim' (Jim mode)
+    let secretLabel: 'Dad' | 'Jim' | null = null;
+    const showDad = (which: 'Dad' | 'Jim' | null) => {
+      if (dadBtn && which !== secretLabel) {
+        const r = dadBtn;
+        dadBtn = null;
+        this.tweens.killTweensOf(r);
+        this.tweens.add({ targets: r, scale: 0, duration: 200, ease: 'Back.easeIn', onComplete: () => r.destroy() });
+        if (dadSel) {
+          dadSel = false;
+          drawGrade();
+        }
+        if (secretLabel === 'Jim') jimPreview(false);
+        secretLabel = null;
+      }
+      if (which && !dadBtn) {
+        secretLabel = which;
+        const tint = which === 'Jim' ? 0xd9a066 : 0x9dffb0;
+        const b = makeButton(this, DAD_X, 730, 156, 110, which, () => {
           dadSel = true;
           drawGrade();
-        }, 48, 0x9dffb0);
+        }, 48, tint);
         const sparks = [
           [-70, -52],
           [74, -44],
@@ -221,21 +255,13 @@ export class ProfilesScene extends Phaser.Scene {
         b.root.add(sparks);
         b.root.setScale(0);
         this.tweens.add({ targets: b.root, scale: 1, duration: 420, ease: 'Back.easeOut' });
-        starBurst(this, DAD_X, 730, 0x9dffb0, 150, 18);
+        starBurst(this, DAD_X, 730, tint, 150, 18);
         audio.sfx('gem');
         L.add(b.root);
         dadBtn = b.root;
         dadSel = true;
+        if (which === 'Jim') jimPreview(true);
         drawGrade();
-      } else if (!on && dadBtn) {
-        const r = dadBtn;
-        dadBtn = null;
-        this.tweens.killTweensOf(r);
-        this.tweens.add({ targets: r, scale: 0, duration: 200, ease: 'Back.easeIn', onComplete: () => r.destroy() });
-        if (dadSel) {
-          dadSel = false;
-          drawGrade();
-        }
       }
     };
     drawGrade();
@@ -261,7 +287,7 @@ export class ProfilesScene extends Phaser.Scene {
     });
     drawScarf();
 
-    const submit = () => (name ? this.submitNew(name, grade, scarf, dadSel) : wobble(this, field));
+    const submit = () => (name ? this.submitNew(name, grade, scarf, dadSel && secretLabel === 'Dad', dadSel && secretLabel === 'Jim') : wobble(this, field));
     const go = makeButton(this, 1100, 864, 280, 140, 'Go!', submit, 64, 0x8fd18a);
     L.add(go.root);
     refresh();
@@ -274,9 +300,9 @@ export class ProfilesScene extends Phaser.Scene {
     });
   }
 
-  private submitNew(name: string, grade: Grade, scarf: number, dadMode = false) {
-    // a Dad profile keeps a valid Grade internally (4); its mini games all become Dad Lab
-    const p = createProfile(name, dadMode ? 4 : grade, scarf, { dadMode });
+  private submitNew(name: string, grade: Grade, scarf: number, dadMode = false, jimMode = false) {
+    // a Dad or Jim profile keeps a valid Grade internally (4); its mini games all become Dad Lab / Jim Lab
+    const p = createProfile(name, dadMode || jimMode ? 4 : grade, scarf, { dadMode, jimMode });
     if (!p) return this.showList();
     session.select(p.id);
     this.scene.start('Map');

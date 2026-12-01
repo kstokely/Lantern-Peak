@@ -1,4 +1,6 @@
 // The mountain map: 5 zone markers from base to summit plus a trophy shelf.
+import { syncTheme } from '../art/theme';
+import { lineText } from '../core/jimText';
 import Phaser from 'phaser';
 import { ANIM, TEX } from '../art/keys';
 import { addHeroSprite, heroPortrait, playHero } from '../core/heroArt';
@@ -18,6 +20,9 @@ const MARKERS = [
   { x: 560, y: 190, lx: 1 },
 ];
 
+/** Jim's story line plays once per page load (hidden Jim mode). */
+let jimIntroDone = false;
+
 export class MapScene extends Phaser.Scene {
   constructor() {
     super('Map');
@@ -28,6 +33,16 @@ export class MapScene extends Phaser.Scene {
     if (!p) {
       this.scene.start('Profiles');
       return;
+    }
+    syncTheme(this, session.jimMode);
+    // hidden Jim mode: Jim tells the squirrel story once per visit to the map from the player list
+    if (session.jimMode && !jimIntroDone) {
+      jimIntroDone = true;
+      this.time.delayedCall(700, () => {
+        audio.voice('v_welcome');
+        const t = addText(this, 640, 900, lineText('v_welcome', ''), 34, { color: '#fff1a8', wordWrap: { width: 1100 }, align: 'center' }).setDepth(40);
+        this.tweens.add({ targets: t, alpha: 0, delay: 7000, duration: 800, onComplete: () => t.destroy() });
+      });
     }
     audio.stopWind();
     audio.setMusic('menu');

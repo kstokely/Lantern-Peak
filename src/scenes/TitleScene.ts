@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { syncTheme } from '../art/theme';
 import { TEX, bgKey } from '../art/keys';
 import { ensureZoneArt, releaseZoneArt } from '../art';
 import { audio } from '../core/audio';
@@ -14,6 +15,7 @@ export class TitleScene extends Phaser.Scene {
   create() {
     this.leaving = false;
     audio.setMusic('menu');
+    syncTheme(this, false);
     ensureZoneArt(this, 0);
     releaseZoneArt(this, 0, [0]);
     for (const l of ['sky', 'far', 'mid', 'near'] as const) this.add.image(640, 480, bgKey(0, l));

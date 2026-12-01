@@ -181,9 +181,20 @@ class AudioManager {
 
   // ---------- voice ----------
 
+  /** Hidden Jim mode: the line ids Jim has recordings for (played as jim_<id>); null = normal voices. */
+  private jimVoices: ReadonlySet<string> | null = null;
+  setJimVoices(ids: ReadonlySet<string> | null) {
+    this.jimVoices = ids;
+  }
+
   /** Plays a voice line if its file exists; otherwise silently does nothing. One voice at a time. */
   voice(name: string) {
     if (!this.ctx) return;
+    if (this.jimVoices) {
+      // Jim mode never plays Juniper's or Marlow's normal recordings: Jim's own take, or silence
+      if (!this.jimVoices.has(name)) return;
+      name = `jim_${name}`;
+    }
     const st = this.state.get(name) ?? 'unknown';
     if (st === 'missing') return;
     const requested = performance.now();

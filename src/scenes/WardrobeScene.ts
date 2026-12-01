@@ -1,4 +1,6 @@
 // The Wardrobe (from the Map): pick the hero, accent colour, hat and Flurry follower, with a live preview.
+import { syncTheme } from '../art/theme';
+import { flurryNames, heroDisplayName, themeText } from '../core/jimText';
 import Phaser from 'phaser';
 import { ANIM, FLURRY_NAMES, HERO_IDS, HERO_NAMES, HeroId, SCARF_COLOURS, TEX, TEX2, flurryBobAnim, flurryKey, hatKey, juniperAnim, juniperKey } from '../art/keys';
 import { NUM_FLURRIES } from '../types';
@@ -38,6 +40,7 @@ export class WardrobeScene extends Phaser.Scene {
       this.scene.start('Profiles');
       return;
     }
+    syncTheme(this, session.jimMode);
     audio.setMusic('menu');
     const g = this.add.graphics();
     g.fillGradientStyle(0x3a6fd8, 0x3a6fd8, 0xffe9c9, 0xffe9c9, 1).fillRect(0, 0, 1280, 960);
@@ -76,7 +79,7 @@ export class WardrobeScene extends Phaser.Scene {
       }
       if (!open) pic.setTint(0x6d6690).setAlpha(0.8);
       c.add(pic);
-      const name = this.add.text(0, -CARD_H / 2 + 228, HERO_NAMES[h], textStyle(40, { color: '#1d1a3a', stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0.5);
+      const name = this.add.text(0, -CARD_H / 2 + 228, heroDisplayName(HERO_NAMES[h]), textStyle(40, { color: '#1d1a3a', stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0.5);
       c.add(name);
       if (open) {
         c.add(this.add.text(0, -CARD_H / 2 + 292, chosen ? 'Playing!' : 'Tap to play', textStyle(36, { color: chosen ? '#2f7d4d' : '#4a4368', stroke: '#fff8ea', strokeThickness: 2 })).setOrigin(0.5));
@@ -148,7 +151,7 @@ export class WardrobeScene extends Phaser.Scene {
     this.hero = addHeroSprite(this, hx, feet, this.heroId, p.scarf, 1.15).setDepth(2);
     playHero(this.hero, ANIM.idle, this.heroId, p.scarf);
     this.hero.setInteractive({ useHandCursor: true }).on('pointerup', () => this.cheer());
-    addText(this, x + w / 2, y + 36, HERO_NAMES[this.heroId], 48, { color: '#1d1a3a', stroke: '#e6eeff', strokeThickness: 3 });
+    addText(this, x + w / 2, y + 36, heroDisplayName(HERO_NAMES[this.heroId]), 48, { color: '#1d1a3a', stroke: '#e6eeff', strokeThickness: 3 });
     this.syncHat();
   }
 
@@ -266,8 +269,8 @@ export class WardrobeScene extends Phaser.Scene {
           this.options.push(s);
         }
       });
-      if (kinds.length === 1) this.options.push(addText(this, 900, 860, 'Make Flurry friends with the bell!', 36, { wordWrap: { width: 560 }, align: 'center' }));
-      else if (session.follower >= 0) this.options.push(addText(this, 900, 920, `${FLURRY_NAMES[session.follower]} follows you`, 36));
+      if (kinds.length === 1) this.options.push(addText(this, 900, 860, themeText('Make Flurry friends with the bell!'), 36, { wordWrap: { width: 560 }, align: 'center' }));
+      else if (session.follower >= 0) this.options.push(addText(this, 900, 920, `${flurryNames()[session.follower]} follows you`, 36));
     }
   }
 }

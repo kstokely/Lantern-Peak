@@ -1,6 +1,8 @@
 // The Flurry Lodge: album of the 10 Flurries (dark silhouettes until befriended) on the centre wall and the prize
 // room shelves, laid out on the shelves drawn in the lodge background (LODGE_SHELVES): frost gems and a gold
 // star per camp, then the hats.
+import { syncTheme } from '../art/theme';
+import { flurryNames, themeText } from '../core/jimText';
 import Phaser from 'phaser';
 import { FLURRY_NAMES, TEX, TEX2, flurryKey, gemKey, hatKey } from '../art/keys';
 import { LODGE_SHELVES, ensureFlurrySilhouette } from '../art';
@@ -26,6 +28,7 @@ export class LodgeScene extends Phaser.Scene {
       this.scene.start('Profiles');
       return;
     }
+    syncTheme(this, session.jimMode);
     audio.setMusic('menu');
     this.dialog = null;
     this.add.rectangle(640, 480, 1280, 960, 0x2e2a5c);
@@ -33,8 +36,8 @@ export class LodgeScene extends Phaser.Scene {
     makeIconButton(this, 80, 80, TEX.iconBack, () => this.scene.start('Map'), 104);
     makeMuteButton(this);
     // the title sits under the three wall pictures, in the free middle of the wall
-    addText(this, 640, 214, 'Flurry Lodge', 54, { color: '#fff1a8' });
-    addText(this, 640, 268, `Friends: ${session.friendCount()} of ${NUM_FLURRIES}`, 36);
+    addText(this, 640, 214, themeText('Flurry Lodge'), 54, { color: '#fff1a8' });
+    addText(this, 640, 268, themeText(`Friends: ${session.friendCount()} of ${NUM_FLURRIES}`), 36);
 
     // ---- album: two columns of five cards between the shelves ----
     for (let k = 0; k < NUM_FLURRIES; k++) {
@@ -58,7 +61,7 @@ export class LodgeScene extends Phaser.Scene {
         if (session.follower === k) this.add.image(x + 100, y - 38, heartTexture(this)).setScale(0.7).setDepth(3);
       }
       const name = this.add
-        .text(x + 38, y, friend ? FLURRY_NAMES[k] : '???', textStyle(34, friend ? { color: '#1d1a3a', stroke: '#fff8ea', strokeThickness: 2 } : {}))
+        .text(x + 38, y, friend ? flurryNames()[k] : '???', textStyle(34, friend ? { color: '#1d1a3a', stroke: '#fff8ea', strokeThickness: 2 } : {}))
         .setOrigin(0.5);
       if (name.width > 130) name.setScale(130 / name.width);
     }
@@ -87,7 +90,7 @@ export class LodgeScene extends Phaser.Scene {
 
   /** Tap a befriended Flurry: "Follow me" / "Stay here". */
   private followDialog(k: number) {
-    const name = FLURRY_NAMES[k];
+    const name = flurryNames()[k];
     const following = session.follower === k;
     const c = this.add.container(0, 0).setDepth(50);
     const dim = this.add.rectangle(640, 480, 1280, 960, 0x1d1a3a, 0.6).setInteractive();
