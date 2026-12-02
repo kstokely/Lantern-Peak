@@ -70,7 +70,7 @@ export class DadLabScene extends MiniGameScene {
 
   /** Tag over the question for a category. */
   protected tagFor(category: string): string {
-    return category === 'radar' ? 'RADAR' : category === 'cpp' ? 'C++' : category === 'cs' ? 'CS' : 'SOFTWARE';
+    return category === 'radar' ? 'RADAR' : category === 'cpp' ? 'C++' : category === 'cs' ? 'CS' : category === 'bug' ? 'BUG' : 'SOFTWARE';
   }
 
   /** Language label in the corner of a code box. */
@@ -173,7 +173,7 @@ export class DadLabScene extends MiniGameScene {
     const d = problem.data;
     if (d.kind !== 'dad') return;
     // tag + title
-    const radar = d.category === 'radar' || d.category === 'cpp';
+    const radar = d.category === 'radar' || d.category === 'cpp' || d.category === 'bug';
     const tag = this.keep(this.add.text(LX + 12, 196, this.tagFor(d.category), mono(22, '#04110a', { fontStyle: 'bold' })).setOrigin(0, 0.5));
     const tg = this.keep(this.add.graphics());
     tg.fillStyle(radar ? AMBER : GREEN, 1).fillRoundedRect(LX, 180, tag.width + 24, 32, 6);
@@ -182,14 +182,17 @@ export class DadLabScene extends MiniGameScene {
 
     // question (shrinks for long prompts)
     let y = 232;
-    let q: Phaser.GameObjects.Text | null = null;
-    for (const size of [28, 25, 22, 20]) {
-      q?.destroy();
-      q = this.add.text(LX, y, d.question ?? problem.prompt, mono(size, CSS.bright, { wordWrap: { width: LW, useAdvancedWrap: true }, lineSpacing: 5 }));
-      if (q.height <= 250) break;
+    const qText = d.question ?? problem.prompt;
+    if (qText) {
+      let q: Phaser.GameObjects.Text | null = null;
+      for (const size of [28, 25, 22, 20]) {
+        q?.destroy();
+        q = this.add.text(LX, y, qText, mono(size, CSS.bright, { wordWrap: { width: LW, useAdvancedWrap: true }, lineSpacing: 5 }));
+        if (q.height <= 250) break;
+      }
+      this.keep(q!);
+      y += q!.height + 12;
     }
-    this.keep(q!);
-    y += q!.height + 12;
     const showGiven = (d.given ?? []).length > 0 && d.visual?.kind !== 'table';
     if (showGiven) {
       const gt = this.keep(
@@ -220,7 +223,7 @@ export class DadLabScene extends MiniGameScene {
       const bg = this.add.graphics();
       const shown = typeof value === 'number' ? fmtChoice(value) : String(value);
       const label = this.add.text(-w / 2 + 24, 0, `${'ABCD'[i] ?? i + 1})`, mono(28, CSS.amber, { fontStyle: 'bold' })).setOrigin(0, 0.5);
-      const val = this.add.text(-w / 2 + 84, 0, unit ? `${shown} ${unit}` : shown, mono(shown.length > 12 ? 26 : 32, CSS.bright, { fontStyle: 'bold' })).setOrigin(0, 0.5);
+      const val = this.choiceText(unit ? `${shown} ${unit}` : shown, -w / 2 + 84, w - 84 - 14, h - 10);
       root.add([bg, label, val]);
       const btn = { value, root, bg, dead: false };
       paintChoice(bg, w, h, 'idle');
@@ -237,6 +240,17 @@ export class DadLabScene extends MiniGameScene {
       if (i >= 0 && i < this.choiceBtns.length) this.pick(this.choiceBtns[i].value);
     };
     this.input.keyboard?.on('keydown', this.choiceKeys);
+  }
+
+  /** Answer text on a choice button: big when short, wrapped and shrunk to fit when long. */
+  private choiceText(s: string, x: number, maxW: number, maxH: number): Phaser.GameObjects.Text {
+    let t: Phaser.GameObjects.Text | null = null;
+    for (const size of s.length > 12 ? [26, 23, 20, 18, 16] : [32]) {
+      t?.destroy();
+      t = this.add.text(x, 0, s, mono(size, CSS.bright, { fontStyle: 'bold', wordWrap: { width: maxW, useAdvancedWrap: true }, lineSpacing: 2 })).setOrigin(0, 0.5);
+      if (t.width <= maxW && t.height <= maxH) break;
+    }
+    return t!;
   }
 
   private pick(v: number | string) {

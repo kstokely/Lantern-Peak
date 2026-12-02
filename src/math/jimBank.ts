@@ -1,0 +1,550 @@
+// Hidden Jim mode: the hand-written question bank. Every question is multiple choice (one right
+// answer, three wrong ones). Three kinds:
+//  - 'quiz':   a general C++ question, no code to trace;
+//  - 'bug':    a short snippet with one bug in it, "what's wrong?";
+//  - 'output': a short snippet, "what does it print?" (light on math). tests/jim.test.ts compiles
+//              and runs every one of these with g++ and checks the output matches `a`.
+// Tiers follow the Jim ladder (T1 = Jim levels 1-2, T2 = 3-4 ... T6 = 11+), so the first visits are
+// plain syntax and vocabulary and the later ones get into memory, the STL and modern C++.
+//
+// Code lines stay at most 44 characters so the code box never has to shrink much. For 'output'
+// questions, `code` is the body of main(); `top` holds anything that must sit outside main.
+
+export type JimKind = 'quiz' | 'bug' | 'output';
+
+export interface JimQ {
+  id: string;
+  tier: 1 | 2 | 3 | 4 | 5 | 6;
+  kind: JimKind;
+  /** Question text (output questions default to "What does this C++ print?"). */
+  q?: string;
+  /** Code shown in the box (for 'output': the body of main). */
+  code?: string[];
+  /** Code outside main for 'output' questions (functions, structs). */
+  top?: string[];
+  /** The right answer. */
+  a: string;
+  /** Three wrong answers. */
+  wrong: [string, string, string];
+  /** Why the answer is right, shown in the worked solution. */
+  why: string;
+  /** Optional nudge after the second miss (must not give the answer away). */
+  hint?: string;
+}
+
+export const JIM_BANK: JimQ[] = [
+  // =================================================================== T1: first steps
+  { id: 'q1_semicolon', tier: 1, kind: 'quiz', q: 'Which symbol ends most statements in C++?', a: ';', wrong: [':', '.', ','], why: 'Statements like int n = 5; end with a semicolon.' },
+  { id: 'q1_comment', tier: 1, kind: 'quiz', q: 'Which of these is a one-line comment in C++?', a: '// like this', wrong: ['# like this', '-- like this', '<!-- like this'], why: '// starts a comment that runs to the end of the line. /* ... */ can span lines.' },
+  { id: 'q1_cout', tier: 1, kind: 'quiz', q: 'What does std::cout do?', a: 'Prints to the screen', wrong: ['Reads a key press', 'Counts lines of code', 'Closes the program'], why: 'std::cout is the standard output stream: std::cout << "hi"; prints hi.' },
+  { id: 'q1_main', tier: 1, kind: 'quiz', q: 'A C++ program starts running in which function?', a: 'main()', wrong: ['start()', 'run()', 'begin()'], why: 'Every program has exactly one main(), and that is where it begins.' },
+  { id: 'q1_int', tier: 1, kind: 'quiz', q: 'Which type is meant for whole numbers like 42?', a: 'int', wrong: ['bool', 'std::string', 'void'], why: 'int holds whole numbers (integers).' },
+  { id: 'q1_bool', tier: 1, kind: 'quiz', q: 'Which type holds just true or false?', a: 'bool', wrong: ['flag', 'char', 'float'], why: 'bool has two values: true and false.' },
+  { id: 'q1_double', tier: 1, kind: 'quiz', q: 'Which type is the usual pick for 3.14?', a: 'double', wrong: ['int', 'bool', 'char'], why: 'double holds numbers with a decimal point. An int would drop the .14.' },
+  { id: 'q1_iostream', tier: 1, kind: 'quiz', q: 'Which #include gives you std::cout?', a: '<iostream>', wrong: ['<cmath>', '<vector>', '<print.h>'], why: '#include <iostream> brings in std::cin and std::cout.' },
+  { id: 'q1_eqeq', tier: 1, kind: 'quiz', q: 'Which operator checks if two values are equal?', a: '==', wrong: ['=', '===', '=>'], why: '== compares; a single = assigns. (=== is JavaScript.)' },
+  { id: 'q1_assign', tier: 1, kind: 'quiz', q: 'In  int nuts = 5;  what does the = do?', a: 'Stores 5 in nuts', wrong: ['Checks if nuts is 5', 'Prints 5', 'Adds 5 to nuts'], why: 'A single = is assignment: nuts now holds 5.' },
+  { id: 'q1_increment', tier: 1, kind: 'quiz', q: 'Which line adds 1 to an int named nuts?', a: 'nuts++;', wrong: ['nuts + 1;', 'add nuts;', 'nuts =+ 1;'], why: 'nuts++ adds one. nuts + 1; computes a value and throws it away, and nuts =+ 1 sets nuts to +1.' },
+  { id: 'q1_braces', tier: 1, kind: 'quiz', q: 'What do curly braces { } do in C++?', a: 'Group lines into a block', wrong: ['Mark a comment', 'Print text', 'End the program'], why: 'Braces make a block: the body of a function, an if, or a loop.' },
+  { id: 'q1_string_lit', tier: 1, kind: 'quiz', q: 'Which of these is a string literal?', a: '"acorn"', wrong: ["'acorn'", 'acorn', '<acorn>'], why: 'Strings use double quotes. Single quotes are for one character, like \'a\'.' },
+  { id: 'q1_char_lit', tier: 1, kind: 'quiz', q: 'Which of these is a char (one character)?', a: "'A'", wrong: ['"A"', 'A', '{A}'], why: "A char literal is one character in single quotes: 'A'." },
+  { id: 'q1_endl', tier: 1, kind: 'quiz', q: 'What does std::endl do?', a: 'Starts a new line', wrong: ['Ends the program', 'Ends the loop', 'Deletes the last char'], why: 'std::endl writes a newline (and flushes the output).' },
+  { id: 'q1_return0', tier: 1, kind: 'quiz', q: 'What does  return 0;  at the end of main mean?', a: 'The program finished OK', wrong: ['The program crashed', 'Print a zero', 'Run main again'], why: 'By convention, main returning 0 tells the system everything went fine.' },
+  { id: 'q1_varname', tier: 1, kind: 'quiz', q: 'Which is a valid variable name?', a: 'nut_count', wrong: ['2nuts', 'nut count', 'int'], why: 'Names start with a letter or _, have no spaces, and can\'t be keywords like int.' },
+  { id: 'q1_case', tier: 1, kind: 'quiz', q: 'Are  Nuts  and  nuts  the same variable in C++?', a: 'No, case matters', wrong: ['Yes, always', 'Only for ints', 'Only inside main'], why: 'C++ is case-sensitive, so Nuts and nuts are two different names.' },
+  { id: 'q1_cin', tier: 1, kind: 'quiz', q: 'Which line reads a number typed by the user?', a: 'std::cin >> n;', wrong: ['std::cout << n;', 'std::read(n);', 'input n;'], why: 'std::cin >> n reads from the keyboard into n.' },
+  { id: 'q1_if', tier: 1, kind: 'quiz', q: 'Which keyword runs code only when something is true?', a: 'if', wrong: ['for', 'return', 'void'], why: 'if (condition) { ... } runs the block only when the condition is true.' },
+  {
+    id: 'b1_semicolon', tier: 1, kind: 'bug',
+    code: ['#include <iostream>', 'int main() {', '    std::cout << "Hi Jim"', '    return 0;', '}'],
+    a: 'Line 3 is missing a ;', wrong: ['main should be start', 'return 0 is not allowed', 'cout needs ( )'],
+    why: 'Every statement ends with a semicolon, and line 3 has none.',
+  },
+  {
+    id: 'b1_assign_in_if', tier: 1, kind: 'bug',
+    code: ['int nuts = 5;', 'if (nuts = 10) {', '    std::cout << "Ten nuts!";', '}'],
+    a: 'Line 2 uses = instead of ==', wrong: ['if needs a ; after )', 'nuts must be a double', 'Braces are not allowed'],
+    why: 'nuts = 10 sets nuts to 10 (which counts as true). To compare, use ==.',
+  },
+  {
+    id: 'b1_quote', tier: 1, kind: 'bug',
+    code: ['std::cout << "Squirrel alert!;'],
+    a: 'The closing " is missing', wrong: ['cout should be cin', '<< should be >>', 'It needs #define'],
+    why: 'The string opens with " but never closes, so the compiler reads to the end of the line.',
+  },
+  {
+    id: 'b1_case_name', tier: 1, kind: 'bug',
+    code: ['int main() {', '    int acorns = 3;', '    std::cout << Acorns;', '}'],
+    a: 'Acorns has a capital A', wrong: ["int can't hold 3", 'main must return 1', "cout can't print ints"],
+    why: 'The variable is acorns. Acorns (capital A) is a different, undeclared name.',
+  },
+  {
+    id: 'b1_brace', tier: 1, kind: 'bug',
+    code: ['int main() {', '    std::cout << "Hello";', '    return 0;'],
+    a: 'The closing } is missing', wrong: ['Hello needs single quotes', 'return must come first', 'main needs a ;'],
+    why: 'main opens a block with { on line 1, but it is never closed with }.',
+  },
+  {
+    id: 'b1_std', tier: 1, kind: 'bug',
+    code: ['#include <iostream>', 'int main() {', '    cout << "Nuts!";', '}'],
+    a: 'cout needs std:: in front', wrong: ['main must return void', 'Text needs single quotes', 'Missing #include <string>'],
+    why: 'cout lives in the std namespace, so write std::cout (or add using namespace std;).',
+  },
+  {
+    id: 'b1_int_text', tier: 1, kind: 'bug',
+    code: ['int nuts;', 'nuts = "five";'],
+    a: 'An int cannot hold text', wrong: ['= should be ==', 'nuts needs a capital N', 'int must come last'],
+    why: '"five" is text. An int holds numbers, so write nuts = 5;.',
+  },
+  {
+    id: 'b1_cin_arrows', tier: 1, kind: 'bug',
+    code: ['int age;', 'std::cin << age;'],
+    a: 'cin uses >> not <<', wrong: ['age must be a string', 'cin should be cout', 'int needs a value first'],
+    why: 'Input flows out of cin into the variable: std::cin >> age;.',
+  },
+  {
+    id: 'b1_undeclared', tier: 1, kind: 'bug',
+    code: ['int main() {', '    nuts = 12;', '    std::cout << nuts;', '}'],
+    a: 'nuts was never declared', wrong: ['12 is too big', 'cout must come first', 'main needs a ;'],
+    why: 'A variable needs a type before use: int nuts = 12;.',
+  },
+  { id: 'o1_concat', tier: 1, kind: 'output', code: ['std::cout << "Jim" << "Lab";'], a: 'JimLab', wrong: ['Jim Lab', 'Jim<<Lab', '"Jim""Lab"'], why: '<< prints each piece right after the last one, with no space added.' },
+  { id: 'o1_add', tier: 1, kind: 'output', code: ['int nuts = 3;', 'nuts = nuts + 2;', 'std::cout << nuts;'], a: '5', wrong: ['3', 'nuts', '32'], why: 'nuts starts at 3, then becomes 3 + 2.' },
+  { id: 'o1_text_math', tier: 1, kind: 'output', code: ['std::cout << "2 + 2";'], a: '2 + 2', wrong: ['4', '22', 'Nothing'], why: 'It is inside quotes, so it is just text, printed as is.' },
+  { id: 'o1_copy', tier: 1, kind: 'output', code: ['int a = 7;', 'int b = a;', 'a = 1;', 'std::cout << b;'], a: '7', wrong: ['1', '8', '0'], why: 'b got a copy of 7. Changing a later does not touch b.' },
+  { id: 'o1_if_else', tier: 1, kind: 'output', code: ['int nuts = 4;', 'if (nuts > 10) {', '    std::cout << "lots";', '} else {', '    std::cout << "few";', '}'], a: 'few', wrong: ['lots', 'lotsfew', '4'], why: '4 > 10 is false, so the else block runs.' },
+  { id: 'o1_bool', tier: 1, kind: 'output', code: ['bool hungry = true;', 'std::cout << hungry;'], a: '1', wrong: ['true', 'yes', '0'], why: 'By default cout prints a bool as 1 (true) or 0 (false).' },
+
+  // =================================================================== T2: loops, strings, arrays
+  { id: 'q2_loop_count', tier: 2, kind: 'quiz', q: 'How many times does this loop run?  for (int i = 0; i < 3; i++)', a: '3 times', wrong: ['2 times', '4 times', 'Forever'], why: 'i takes 0, 1 and 2; at 3 the test i < 3 fails.' },
+  { id: 'q2_index0', tier: 2, kind: 'quiz', q: 'What is the index of the first item in a C++ array?', a: '0', wrong: ['1', '-1', 'Whatever you choose'], why: 'Arrays are zero-based: a[0] is the first item.' },
+  { id: 'q2_intdiv', tier: 2, kind: 'quiz', q: 'With ints, what is 7 / 2?', a: '3', wrong: ['3.5', '4', 'An error'], why: 'Integer division drops the fraction.' },
+  { id: 'q2_mod', tier: 2, kind: 'quiz', q: 'What does the % operator give you?', a: 'The remainder', wrong: ['A percentage', 'A decimal answer', 'A rounded answer'], why: '7 % 3 is 1: 7 divided by 3 leaves 1 over.' },
+  { id: 'q2_dowhile', tier: 2, kind: 'quiz', q: 'Which loop always runs its body at least once?', a: 'do { } while (...);', wrong: ['for (...) { }', 'while (...) { }', 'if (...) { }'], why: 'A do-while checks its condition after the body, so the body runs once first.' },
+  { id: 'q2_break', tier: 2, kind: 'quiz', q: 'What does  break;  do inside a loop?', a: 'Leaves the loop now', wrong: ['Skips to the next pass', 'Crashes the program', 'Pauses for a second'], why: 'break exits the innermost loop (or switch) right away.' },
+  { id: 'q2_continue', tier: 2, kind: 'quiz', q: 'What does  continue;  do inside a loop?', a: 'Skips to the next pass', wrong: ['Leaves the loop', 'Restarts the program', 'Nothing at all'], why: 'continue jumps to the next iteration, skipping the rest of the body.' },
+  { id: 'q2_and', tier: 2, kind: 'quiz', q: 'What does && mean?', a: 'and: both must be true', wrong: ['or: either is true', 'not', 'add the two'], why: 'a && b is true only when a and b are both true.' },
+  { id: 'q2_or', tier: 2, kind: 'quiz', q: 'What does || mean?', a: 'or: at least one true', wrong: ['and: both true', 'not equal', 'a comment'], why: 'a || b is true when a, b, or both are true.' },
+  { id: 'q2_not', tier: 2, kind: 'quiz', q: 'What is  !true ?', a: 'false', wrong: ['true', '0.5', 'An error'], why: '! flips a bool: !true is false.' },
+  { id: 'q2_neq', tier: 2, kind: 'quiz', q: 'Which operator means "not equal"?', a: '!=', wrong: ['<>', '=!', '~='], why: 'a != b is true when a and b differ.' },
+  { id: 'q2_string_hdr', tier: 2, kind: 'quiz', q: 'Which #include gives you std::string?', a: '<string>', wrong: ['<text>', '<char>', '<str.h>'], why: '#include <string> brings in std::string.' },
+  { id: 'q2_size', tier: 2, kind: 'quiz', q: 'If  std::string s = "acorn";  what is s.size()?', a: '5', wrong: ['4', '6', "'a'"], why: 'a-c-o-r-n is five characters.' },
+  { id: 'q2_const', tier: 2, kind: 'quiz', q: 'What does  const int MAX = 10;  mean?', a: 'MAX can never change', wrong: ['MAX can only go up', 'MAX is 10 the first time only', 'MAX is a function'], why: 'const means the value is fixed after it is set.' },
+  { id: 'q2_default', tier: 2, kind: 'quiz', q: 'In a switch, which label catches "anything else"?', a: 'default:', wrong: ['else:', 'otherwise:', 'case *:'], why: 'default: runs when no case matches.' },
+  { id: 'q2_while', tier: 2, kind: 'quiz', q: 'When does a while loop check its condition?', a: 'Before each pass', wrong: ['After each pass', 'Only once', 'Never'], why: 'while tests first, so if the condition starts false the body never runs.' },
+  {
+    id: 'b2_off_by_one', tier: 2, kind: 'bug',
+    code: ['int nuts[5] = {1, 2, 3, 4, 5};', 'for (int i = 0; i <= 5; i++) {', '    std::cout << nuts[i];', '}'],
+    a: '<= 5 reads past the end', wrong: ['Arrays start at 1', 'i++ should be ++i', 'cout cannot print ints'],
+    why: 'Valid indexes are 0 to 4. i <= 5 also reads nuts[5], which is outside the array. Use i < 5.',
+  },
+  {
+    id: 'b2_forever', tier: 2, kind: 'bug',
+    code: ['int i = 0;', 'while (i < 10) {', '    std::cout << i;', '}'],
+    a: 'i never changes: loops forever', wrong: ['while needs a ;', 'i should start at 1', '< should be >'],
+    why: 'Nothing in the body changes i, so i < 10 stays true. Add i++.',
+  },
+  {
+    id: 'b2_if_semicolon', tier: 2, kind: 'bug',
+    code: ['if (nuts > 100);', '{', '    std::cout << "Too many!";', '}'],
+    a: 'The ; after the if ends it', wrong: ['100 is too big', 'The { must be on line 1', 'cout needs endl'],
+    why: 'if (...); has an empty body. The block below then always runs.',
+  },
+  {
+    id: 'b2_switch_break', tier: 2, kind: 'bug',
+    code: ['switch (day) {', '    case 1: std::cout << "Mon";', '    case 2: std::cout << "Tue";', '            break;', '}'],
+    a: 'case 1 needs a break', wrong: ['switch needs a default', 'case cannot use numbers', 'Only one case allowed'],
+    why: 'Without break, case 1 falls through and also prints Tue.',
+  },
+  {
+    id: 'b2_uninit_sum', tier: 2, kind: 'bug',
+    code: ['int total;', 'for (int i = 1; i <= 3; i++) {', '    total += i;', '}', 'std::cout << total;'],
+    a: 'total never starts at 0', wrong: ['i should start at 0', '+= should be =+', '<= should be <'],
+    why: 'A local int has no starting value. Write int total = 0;.',
+  },
+  {
+    id: 'b2_scope', tier: 2, kind: 'bug',
+    code: ['for (int i = 0; i < 3; i++) {', '    std::cout << i;', '}', 'std::cout << i;'],
+    a: 'i only exists inside the loop', wrong: ['i++ must be i += 1', 'Loops cannot print', 'i must be a double'],
+    why: 'A variable declared in the for header goes away when the loop ends, so line 4 cannot see it.',
+  },
+  {
+    id: 'b2_avg', tier: 2, kind: 'bug',
+    q: 'This should print 3.5. What is the bug?',
+    code: ['int sum = 7, count = 2;', 'double avg = sum / count;', 'std::cout << avg;'],
+    a: 'int / int drops the .5', wrong: ['double cannot hold 3.5', 'cout rounds decimals', 'count must be 0'],
+    why: 'sum / count is integer division (3) before it becomes a double. Use sum / (double)count.',
+  },
+  {
+    id: 'b2_single_quotes', tier: 2, kind: 'bug',
+    code: ['std::string name = "Jim";', "if (name == 'Jim') {", '    std::cout << "Hi!";', '}'],
+    a: "'Jim' needs double quotes", wrong: ['== should be =', 'string needs std::', 'if needs a ;'],
+    why: "Single quotes are for one char. A string literal is \"Jim\".",
+  },
+  {
+    id: 'b2_wrong_counter', tier: 2, kind: 'bug',
+    code: ['for (int i = 0; i < 5; i++) {', '    for (int j = 0; j < 5; i++) {', '        std::cout << "*";', '    }', '}'],
+    a: 'Inner loop does i++, not j++', wrong: ['j should start at 1', 'Loops cannot be nested', '"*" should be \'*\''],
+    why: 'The inner loop changes i instead of j, so j < 5 never becomes false.',
+  },
+  {
+    id: 'b2_countdown', tier: 2, kind: 'bug',
+    code: ['for (int i = 10; i > 0; i++) {', '    std::cout << i;', '}'],
+    a: 'i++ should be i--', wrong: ['i > 0 should be i < 0', 'i must start at 0', 'cout needs endl'],
+    why: 'Counting down needs i--. With i++, i keeps growing and i > 0 stays true.',
+  },
+  { id: 'o2_loop', tier: 2, kind: 'output', code: ['for (int i = 0; i < 3; i++) {', '    std::cout << i;', '}'], a: '012', wrong: ['123', '0123', '3'], why: 'i takes 0, 1 and 2.' },
+  { id: 'o2_append', tier: 2, kind: 'output', code: ['std::string s = "nut";', 's += "s";', 'std::cout << s;'], a: 'nuts', wrong: ['nut', 'snut', 'nut s'], why: '+= on a string appends to the end.' },
+  { id: 'o2_index', tier: 2, kind: 'output', code: ['std::string s = "acorn";', 'std::cout << s[0];'], a: 'a', wrong: ['c', 'acorn', 'n'], why: 's[0] is the first character.' },
+  { id: 'o2_incr', tier: 2, kind: 'output', code: ['int x = 5;', 'x++;', 'x++;', 'std::cout << x;'], a: '7', wrong: ['5', '6', '52'], why: 'Each x++ adds one.' },
+  { id: 'o2_break', tier: 2, kind: 'output', code: ['for (int i = 0; i < 5; i++) {', '    if (i == 2) break;', '    std::cout << i;', '}'], a: '01', wrong: ['012', '01234', '0134'], why: 'At i == 2 the loop stops before printing.' },
+  { id: 'o2_continue', tier: 2, kind: 'output', code: ['for (int i = 0; i < 4; i++) {', '    if (i == 1) continue;', '    std::cout << i;', '}'], a: '023', wrong: ['0123', '0', '123'], why: 'continue skips the print only when i is 1.' },
+  { id: 'o2_and', tier: 2, kind: 'output', code: ['int nuts = 8;', 'if (nuts > 5 && nuts < 10)', '    std::cout << "yes";', 'else', '    std::cout << "no";'], a: 'yes', wrong: ['no', 'yesno', '8'], why: '8 is above 5 and below 10, so both sides are true.' },
+
+  // =================================================================== T3: functions, references, vectors
+  { id: 'q3_void', tier: 3, kind: 'quiz', q: 'What does  void  mean as a return type?', a: 'Returns nothing', wrong: ['Returns 0', 'Returns any type', 'It cannot be called'], why: 'A void function does its work and returns no value.' },
+  { id: 'q3_by_value', tier: 3, kind: 'quiz', q: 'void addNut(int n) { n++; }  After addNut(x), does x change?', a: 'No, n is a copy', wrong: ['Yes, by 1', 'Yes, by 2', 'Only if x is 0'], why: 'Passing by value hands the function its own copy.' },
+  { id: 'q3_by_ref', tier: 3, kind: 'quiz', q: "How does a function change the caller's variable?", a: 'Take it by reference: int& n', wrong: ['Make the function void', 'Take it as const int n', 'Name it the same'], why: 'int& n is another name for the caller\'s variable, so changes stick.' },
+  { id: 'q3_const_ref', tier: 3, kind: 'quiz', q: 'Why take a parameter as  const std::string& s ?', a: 'No copy, and no changes', wrong: ['A copy you can change', 'A pointer to delete', 'It makes s global'], why: 'The reference avoids copying the string; const stops the function changing it.' },
+  { id: 'q3_vector', tier: 3, kind: 'quiz', q: 'Which of these grows when you call push_back?', a: 'std::vector<int>', wrong: ['int a[10]', 'std::array<int, 10>', 'const int'], why: 'std::vector resizes itself as items are added. Plain arrays and std::array have a fixed size.' },
+  { id: 'q3_back', tier: 3, kind: 'quiz', q: 'v holds {4, 8, 15}. What does v.back() return?', a: '15', wrong: ['4', '3', '8'], why: 'back() is the last element; front() is the first.' },
+  { id: 'q3_at', tier: 3, kind: 'quiz', q: 'v has 3 items. What does v.at(10) do?', a: 'Throws out_of_range', wrong: ['Returns 0', 'Grows the vector', 'Returns the last item'], why: 'at() checks the index and throws std::out_of_range. v[10] would not check at all.' },
+  { id: 'q3_overload', tier: 3, kind: 'quiz', q: 'What is function overloading?', a: 'Same name, different params', wrong: ['Calling it too often', 'A function calling itself', 'One function in two files'], why: 'void f(int) and void f(double) can both exist; the compiler picks by the arguments.' },
+  { id: 'q3_recursion', tier: 3, kind: 'quiz', q: 'What is recursion?', a: 'A function calling itself', wrong: ['A loop inside a loop', 'Two functions, same name', 'Running main twice'], why: 'A recursive function calls itself on a smaller problem until a base case.' },
+  { id: 'q3_default_arg', tier: 3, kind: 'quiz', q: 'Which line gives a parameter a default value?', a: 'void hop(int n = 1);', wrong: ['void hop(int n == 1);', 'void hop(default int n);', 'void hop(int n : 1);'], why: 'int n = 1 means hop() is the same as hop(1).' },
+  { id: 'q3_local', tier: 3, kind: 'quiz', q: 'How long does a local variable live?', a: 'Until its block ends', wrong: ['Until the program ends', 'Until the next call', 'Forever'], why: 'Locals are destroyed at the closing } of the block they were declared in.' },
+  { id: 'q3_auto', tier: 3, kind: 'quiz', q: 'auto x = 3.5;  What type is x?', a: 'double', wrong: ['int', 'float', 'auto'], why: 'auto takes the type of the initializer, and 3.5 is a double literal (3.5f would be float).' },
+  { id: 'q3_range_for', tier: 3, kind: 'quiz', q: 'Which loop visits every item in a vector v?', a: 'for (int n : v)', wrong: ['for (v : int n)', 'foreach (n in v)', 'for (int n of v)'], why: 'The range-based for loop is for (type name : container).' },
+  { id: 'q3_prototype', tier: 3, kind: 'quiz', q: 'What is a function declaration (prototype)?', a: 'Its signature, no body', wrong: ['Its body, no name', 'A call to it', 'A comment about it'], why: 'int add(int, int); tells the compiler the function exists; the body can come later.' },
+  { id: 'q3_pushback', tier: 3, kind: 'quiz', q: 'What does v.push_back(7) do?', a: 'Adds 7 to the end', wrong: ['Adds 7 to the front', 'Removes 7 items', 'Sets every item to 7'], why: 'push_back appends one element at the end.' },
+  {
+    id: 'b3_no_return', tier: 3, kind: 'bug',
+    code: ['int doubleNuts(int n) {', '    int d = n * 2;', '}'],
+    a: 'It never returns d', wrong: ['n must be a double', 'd must be declared first', 'int functions need void'],
+    why: 'An int function must return a value. Falling off the end is undefined behavior. Add return d;.',
+  },
+  {
+    id: 'b3_by_value', tier: 3, kind: 'bug',
+    q: 'This should print 6. What is the bug?',
+    code: ['void addNut(int count) {', '    count++;', '}', 'int main() {', '    int nuts = 5;', '    addNut(nuts);', '    std::cout << nuts;', '}'],
+    a: 'count should be int&', wrong: ['count++ should be ++count', 'addNut must return void', 'nuts must start at 6'],
+    why: 'count is a copy of nuts. Taking int& count changes nuts itself.',
+  },
+  {
+    id: 'b3_ref_local', tier: 3, kind: 'bug',
+    code: ['int& biggest() {', '    int best = 99;', '    return best;', '}'],
+    a: 'Returns a ref to a dead local', wrong: ['99 is too big for int', 'best should be const', 'int& cannot be returned'],
+    why: 'best is destroyed when the function returns, so the reference dangles. Return int instead.',
+  },
+  {
+    id: 'b3_order', tier: 3, kind: 'bug',
+    code: ['int main() {', '    greet();', '}', 'void greet() {', '    std::cout << "Hi Jim";', '}'],
+    a: 'greet is used before declared', wrong: ['greet must return int', 'main must come last', 'void cannot print'],
+    why: 'The compiler reads top to bottom. Declare void greet(); above main, or move greet up.',
+  },
+  {
+    id: 'b3_no_base', tier: 3, kind: 'bug',
+    code: ['int countdown(int n) {', '    std::cout << n;', '    return countdown(n - 1);', '}'],
+    a: 'No base case, never stops', wrong: ['n - 1 should be n + 1', 'Functions cannot call themselves', 'cout needs endl'],
+    why: 'It always calls itself again. Add something like if (n == 0) return 0; first.',
+  },
+  {
+    id: 'b3_empty_vec', tier: 3, kind: 'bug',
+    code: ['std::vector<int> nuts;', 'nuts[0] = 5;', 'std::cout << nuts[0];'],
+    a: 'The vector is empty', wrong: ['vectors start at 1', 'int needs a std::', '5 needs quotes'],
+    why: 'nuts has no elements, so nuts[0] does not exist. Use nuts.push_back(5);.',
+  },
+  {
+    id: 'b3_const_assign', tier: 3, kind: 'bug',
+    code: ['void rename(const std::string& name) {', '    name = "Jim";', '}'],
+    a: 'name is const', wrong: ['"Jim" needs single quotes', 'string needs a size', 'void cannot take params'],
+    why: 'A const reference cannot be assigned to. Drop const if the function really should change it.',
+  },
+  {
+    id: 'b3_literal_plus', tier: 3, kind: 'bug',
+    code: ['std::string s = "Hi " + "Jim";'],
+    a: "Two literals can't be added", wrong: ['Spaces are not allowed', 's must be a char', 'Use - to join strings'],
+    why: '"Hi " and "Jim" are plain char arrays. Make one a string: std::string("Hi ") + "Jim".',
+  },
+  {
+    id: 'b3_range_copy', tier: 3, kind: 'bug',
+    q: 'This should double every nut count. What is the bug?',
+    code: ['std::vector<int> nuts = {1, 2, 3};', 'for (int n : nuts) {', '    n = n * 2;', '}'],
+    a: 'n is a copy; use int& n', wrong: ['n * 2 should be n + n', 'vectors cannot loop', 'nuts must be const'],
+    why: 'for (int n : nuts) copies each item. for (int& n : nuts) changes the vector.',
+  },
+  {
+    id: 'b3_shadow', tier: 3, kind: 'bug',
+    q: 'This should print 10. What is the bug?',
+    code: ['int nuts = 0;', 'if (true) {', '    int nuts = 10;', '}', 'std::cout << nuts;'],
+    a: 'Line 3 makes a new nuts', wrong: ['if (true) never runs', '10 is out of range', 'cout cannot print 0'],
+    why: 'int nuts = 10; declares a second variable inside the block. Write nuts = 10; to change the outer one.',
+  },
+  { id: 'o3_ref', tier: 3, kind: 'output', top: ['void hop(int& n) { n += 2; }'], code: ['int x = 1;', 'hop(x);', 'hop(x);', 'std::cout << x;'], a: '5', wrong: ['1', '3', '2'], why: 'hop takes x by reference, so each call adds 2 to x itself: 1, 3, 5.' },
+  { id: 'o3_val', tier: 3, kind: 'output', top: ['void hop(int n) { n += 2; }'], code: ['int x = 1;', 'hop(x);', 'hop(x);', 'std::cout << x;'], a: '1', wrong: ['5', '3', '2'], why: 'hop gets a copy each time, so x never changes.' },
+  { id: 'o3_size', tier: 3, kind: 'output', code: ['std::vector<int> v = {3, 1, 4};', 'v.push_back(1);', 'std::cout << v.size();'], a: '4', wrong: ['3', '5', '1'], why: 'Three items, plus one more.' },
+  { id: 'o3_recur', tier: 3, kind: 'output', top: ['int f(int n) {', '    if (n == 0) return 0;', '    return 1 + f(n - 1);', '}'], code: ['std::cout << f(3);'], a: '3', wrong: ['0', '4', '6'], why: 'f(3) = 1 + f(2) = 1 + 1 + f(1) = 1 + 1 + 1 + f(0) = 3.' },
+  { id: 'o3_substr', tier: 3, kind: 'output', code: ['std::string s = "squirrel";', 'std::cout << s.substr(0, 3);'], a: 'squ', wrong: ['squi', 'qui', 'sq'], why: 'substr(start, length): 3 characters starting at index 0.' },
+  { id: 'o3_block', tier: 3, kind: 'output', code: ['int x = 1;', '{', '    int x = 2;', '}', 'std::cout << x;'], a: '1', wrong: ['2', '12', 'An error'], why: 'The inner x is a different variable that dies at its }. The outer x is still 1.' },
+  { id: 'o3_default', tier: 3, kind: 'output', top: ['void say(std::string s = "nut") {', '    std::cout << s;', '}'], code: ['say();', 'say("s");'], a: 'nuts', wrong: ['s', 'nut', 'nutnut'], why: 'say() uses the default "nut", then say("s") prints s.' },
+  { id: 'o3_front', tier: 3, kind: 'output', code: ['std::vector<std::string> v;', 'v.push_back("oak");', 'v.push_back("elm");', 'std::cout << v.front();'], a: 'oak', wrong: ['elm', 'oakelm', '2'], why: 'front() is the first item pushed.' },
+
+  // =================================================================== T4: classes, pointers, memory
+  { id: 'q4_addr', tier: 4, kind: 'quiz', q: 'In  int* p = &nuts;  what does & do?', a: 'Gets the address of nuts', wrong: ['Makes a reference', 'Means "and"', 'Copies nuts'], why: 'In an expression, &x is "the address of x", which is what a pointer stores.' },
+  { id: 'q4_deref', tier: 4, kind: 'quiz', q: 'p is an int*. What does *p give you?', a: 'The int p points to', wrong: ['The address of p', 'p times something', 'A new int'], why: '* on a pointer dereferences it: it reaches the value it points at.' },
+  { id: 'q4_new_delete', tier: 4, kind: 'quiz', q: 'Memory from  new  should be released with what?', a: 'delete', wrong: ['free', 'remove', 'Nothing, it is automatic'], why: 'Every new needs a matching delete (or better, a smart pointer).' },
+  { id: 'q4_new_array', tier: 4, kind: 'quiz', q: 'Memory from  new int[10]  should be released with?', a: 'delete[]', wrong: ['delete', 'free', 'Nothing'], why: 'Arrays from new[] must be freed with delete[].' },
+  { id: 'q4_nullptr', tier: 4, kind: 'quiz', q: 'What is nullptr?', a: 'A pointer to nothing', wrong: ['The number 0 as an int', 'A deleted object', 'An empty string'], why: 'nullptr is the null pointer value. Dereferencing it is undefined behavior.' },
+  { id: 'q4_class_private', tier: 4, kind: 'quiz', q: 'In a class, members are ___ unless you say otherwise.', a: 'private', wrong: ['public', 'protected', 'static'], why: 'class defaults to private; struct defaults to public.' },
+  { id: 'q4_struct_public', tier: 4, kind: 'quiz', q: 'In a struct, members are ___ unless you say otherwise.', a: 'public', wrong: ['private', 'protected', 'const'], why: 'That is the only real difference between struct and class.' },
+  { id: 'q4_ctor', tier: 4, kind: 'quiz', q: 'When does a constructor run?', a: 'When an object is created', wrong: ['When it is destroyed', 'When main ends', 'Only when called by name'], why: 'The constructor sets up a new object.' },
+  { id: 'q4_dtor', tier: 4, kind: 'quiz', q: 'What is the destructor of class Squirrel called?', a: '~Squirrel()', wrong: ['!Squirrel()', 'delete Squirrel()', 'Squirrel::end()'], why: 'A destructor is the class name with a ~ in front.' },
+  { id: 'q4_this', tier: 4, kind: 'quiz', q: 'Inside a member function, what is  this ?', a: 'A pointer to the object', wrong: ['A copy of the object', 'The class name', 'The last object made'], why: 'this points at the object the function was called on.' },
+  { id: 'q4_const_fn', tier: 4, kind: 'quiz', q: 'What does  int count() const;  promise?', a: "It won't change the object", wrong: ['It returns a constant', 'It runs at compile time', 'It can be called once'], why: 'A const member function cannot modify the object\'s members.' },
+  { id: 'q4_arrow', tier: 4, kind: 'quiz', q: 'p is a Squirrel*. How do you call its climb()?', a: 'p->climb();', wrong: ['p.climb();', 'p::climb();', '*p->climb();'], why: 'p->climb() is short for (*p).climb().' },
+  { id: 'q4_leak', tier: 4, kind: 'quiz', q: 'What is a memory leak?', a: 'new memory never deleted', wrong: ['Reading past an array', 'A variable out of scope', 'A pointer set to nullptr'], why: 'If you lose the last pointer without delete, that memory is stuck until the program ends.' },
+  { id: 'q4_ref_init', tier: 4, kind: 'quiz', q: 'Which is true of a reference like  int& r ?', a: 'It must be bound at once', wrong: ['It can be null', 'It can be re-pointed later', 'It holds a copy'], why: 'A reference must be initialized when declared and always refers to the same object.' },
+  {
+    id: 'b4_use_after_delete', tier: 4, kind: 'bug',
+    code: ['int* p = new int(5);', 'delete p;', 'std::cout << *p;'],
+    a: 'p is used after delete', wrong: ['new needs [ ]', '5 should be in quotes', 'delete needs [ ]'],
+    why: 'After delete p, the memory is gone. Reading *p is undefined behavior.',
+  },
+  {
+    id: 'b4_leak', tier: 4, kind: 'bug',
+    code: ['void stash() {', '    int* nuts = new int[100];', '    nuts[0] = 1;', '}'],
+    a: 'It never calls delete[]', wrong: ['100 is too many', 'nuts[0] is out of range', 'void cannot use new'],
+    why: 'Each call leaks 100 ints. Add delete[] nuts; or use std::vector<int>.',
+  },
+  {
+    id: 'b4_delete_array', tier: 4, kind: 'bug',
+    code: ['int* nuts = new int[10];', 'delete nuts;'],
+    a: 'It should be delete[] nuts', wrong: ['new int[10] is not valid', 'nuts must be const', 'It needs free(nuts)'],
+    why: 'new[] must be paired with delete[]. Plain delete here is undefined behavior.',
+  },
+  {
+    id: 'b4_null', tier: 4, kind: 'bug',
+    code: ['Squirrel* s = nullptr;', 's->climb();'],
+    a: 's is null when called', wrong: ['-> should be ::', 'nullptr needs quotes', 'climb must be static'],
+    why: 'There is no Squirrel. Point s at a real object first.',
+  },
+  {
+    id: 'b4_class_semicolon', tier: 4, kind: 'bug',
+    code: ['class Squirrel {', 'public:', '    int nuts;', '}', 'int main() { }'],
+    a: "Missing ; after the class's }", wrong: ['public must be lowercase', 'nuts needs a value', 'main cannot be empty'],
+    why: 'A class definition ends with };.',
+  },
+  {
+    id: 'b4_private', tier: 4, kind: 'bug',
+    code: ['class Jim {', '    int nuts = 0;', '};', 'int main() {', '    Jim j;', '    j.nuts = 5;', '}'],
+    a: 'nuts is private', wrong: ['Jim j needs ( )', '0 should be 5', 'Classes cannot hold ints'],
+    why: 'Class members are private by default. Add public: or a setter.',
+  },
+  {
+    id: 'b4_self_assign', tier: 4, kind: 'bug',
+    code: ['class Trap {', '    int size;', 'public:', '    Trap(int size) {', '        size = size;', '    }', '};'],
+    a: 'size = size; sets the param', wrong: ['Constructors return int', 'int size must be public', 'Trap needs a destructor'],
+    why: 'Inside the constructor, size means the parameter. Use this->size = size; or Trap(int s) : size(s) {}.',
+  },
+  {
+    id: 'b4_addr_local', tier: 4, kind: 'bug',
+    code: ['int* makeNut() {', '    int nut = 7;', '    return &nut;', '}'],
+    a: 'Returns address of a local', wrong: ['7 needs a cast', '&nut should be *nut', 'Functions cannot return pointers'],
+    why: 'nut is destroyed when the function returns, so the pointer dangles.',
+  },
+  {
+    id: 'b4_const_member', tier: 4, kind: 'bug',
+    code: ['class Stash {', '    int nuts = 0;', 'public:', '    void add() const {', '        nuts++;', '    }', '};'],
+    a: "A const function can't change nuts", wrong: ['nuts++ needs a ;', 'add must return int', 'Stash needs a constructor'],
+    why: 'add() is marked const, so it cannot modify members. Remove const.',
+  },
+  {
+    id: 'b4_double_delete', tier: 4, kind: 'bug',
+    code: ['int* a = new int(1);', 'int* b = a;', 'delete a;', 'delete b;'],
+    a: 'The same int is deleted twice', wrong: ['b needs its own new', 'delete needs [ ]', 'int(1) is not valid'],
+    why: 'a and b point at one int. Deleting it twice is undefined behavior.',
+  },
+  { id: 'o4_ptr', tier: 4, kind: 'output', code: ['int nuts = 4;', 'int* p = &nuts;', '*p = 9;', 'std::cout << nuts;'], a: '9', wrong: ['4', '13', 'An address'], why: 'p points at nuts, so *p = 9 changes nuts.' },
+  { id: 'o4_ref', tier: 4, kind: 'output', code: ['int a = 1;', 'int& r = a;', 'r = 5;', 'std::cout << a;'], a: '5', wrong: ['1', '6', '15'], why: 'r is another name for a.' },
+  { id: 'o4_ctor_dtor', tier: 4, kind: 'output', top: ['struct Nut {', '    Nut()  { std::cout << "A"; }', '    ~Nut() { std::cout << "B"; }', '};'], code: ['{', '    Nut n;', '    std::cout << "C";', '}'], a: 'ACB', wrong: ['ABC', 'CAB', 'AC'], why: 'Constructor when n is made, then C, then the destructor at the closing }.' },
+  { id: 'o4_member', tier: 4, kind: 'output', top: ['struct Squirrel {', '    std::string name = "Pip";', '};'], code: ['Squirrel s;', 's.name = "Marlow";', 'std::cout << s.name;'], a: 'Marlow', wrong: ['Pip', 'PipMarlow', 'name'], why: 'The default "Pip" is replaced by the assignment.' },
+  { id: 'o4_copy_obj', tier: 4, kind: 'output', top: ['struct Stash { int nuts = 3; };'], code: ['Stash a;', 'Stash b = a;', 'b.nuts = 10;', 'std::cout << a.nuts;'], a: '3', wrong: ['10', '13', '0'], why: 'b = a copies the object. Changing b leaves a alone.' },
+  { id: 'o4_ptr_obj', tier: 4, kind: 'output', top: ['struct Stash { int nuts = 3; };'], code: ['Stash a;', 'Stash* p = &a;', 'p->nuts = 10;', 'std::cout << a.nuts;'], a: '10', wrong: ['3', '13', '0'], why: 'p points at a itself, so p->nuts changes a.' },
+
+  // =================================================================== T5: STL, inheritance, smart pointers
+  { id: 'q5_set', tier: 5, kind: 'quiz', q: 'Which container keeps its items sorted and unique?', a: 'std::set', wrong: ['std::unordered_set', 'std::vector', 'std::list'], why: 'std::set stores each value once, in order. unordered_set has no order.' },
+  { id: 'q5_map_bracket', tier: 5, kind: 'quiz', q: 'm is a std::map. What does m["oak"] do if "oak" is missing?', a: 'Inserts it, default value', wrong: ['Throws an exception', 'Returns nullptr', 'Crashes'], why: 'operator[] creates the key with a value-initialized value (0 for int). Use find() or contains() just to look.' },
+  { id: 'q5_umap', tier: 5, kind: 'quiz', q: 'Typical cost of a lookup in std::unordered_map?', a: 'O(1) on average', wrong: ['O(log n)', 'O(n)', 'O(n log n)'], why: 'It is a hash table: constant time on average.' },
+  { id: 'q5_map', tier: 5, kind: 'quiz', q: 'Typical cost of a lookup in std::map?', a: 'O(log n)', wrong: ['O(1)', 'O(n)', 'O(n²)'], why: 'std::map is a balanced binary tree, so lookups are logarithmic.' },
+  { id: 'q5_virtual_dtor', tier: 5, kind: 'quiz', q: 'Why give a base class a virtual destructor?', a: 'delete via base runs derived dtor', wrong: ['It makes the class faster', 'So it cannot be copied', 'It is required for structs'], why: 'Without it, deleting a Derived through a Base* skips Derived\'s destructor (undefined behavior).' },
+  { id: 'q5_virtual', tier: 5, kind: 'quiz', q: 'What does  virtual  on a member function allow?', a: 'Derived version via base ptr', wrong: ['Calling it at compile time', 'Calling it without an object', 'Hiding it from users'], why: 'Virtual calls go to the real (most derived) type at run time.' },
+  { id: 'q5_pure', tier: 5, kind: 'quiz', q: 'Which declares a pure virtual function?', a: 'virtual void f() = 0;', wrong: ['virtual void f() {}', 'pure void f();', 'void f() override;'], why: '= 0 makes it pure, and the class becomes abstract.' },
+  { id: 'q5_unique', tier: 5, kind: 'quiz', q: 'What does std::unique_ptr do?', a: 'Owns and auto-deletes it', wrong: ['Counts its owners', 'Never frees memory', 'Points to many objects'], why: 'unique_ptr is the single owner and deletes the object when it goes out of scope.' },
+  { id: 'q5_unique_copy', tier: 5, kind: 'quiz', q: 'Can you copy a std::unique_ptr?', a: 'No, only move it', wrong: ['Yes, any time', 'Only if it is const', 'Only once'], why: 'Copying would mean two owners. std::move hands ownership over.' },
+  { id: 'q5_shared', tier: 5, kind: 'quiz', q: 'What does std::shared_ptr keep count of?', a: 'How many owners it has', wrong: ['How many bytes it uses', 'How often it was read', 'Its array length'], why: 'The object is deleted when the last shared_ptr owning it goes away.' },
+  { id: 'q5_raii', tier: 5, kind: 'quiz', q: 'What does RAII stand for?', a: 'Resource Acquisition Is Init', wrong: ['Random Access Is Instant', 'Run All Inits Immediately', 'Read After Insert Is Invalid'], why: 'Resource Acquisition Is Initialization: an object grabs a resource in its constructor and frees it in its destructor.' },
+  { id: 'q5_algorithm', tier: 5, kind: 'quiz', q: 'Which header has std::sort and std::find?', a: '<algorithm>', wrong: ['<vector>', '<sort>', '<utility>'], why: 'The generic algorithms live in <algorithm>.' },
+  { id: 'q5_end', tier: 5, kind: 'quiz', q: 'Where does v.end() point?', a: 'One past the last item', wrong: ['At the last item', 'At the first item', 'At nullptr'], why: 'end() is a sentinel, so it must never be dereferenced.' },
+  { id: 'q5_override', tier: 5, kind: 'quiz', q: 'What does the  override  keyword do?', a: 'Checks it overrides a virtual', wrong: ['Makes it run first', 'Hides the base version', 'Makes it static'], why: 'If nothing in the base matches, override turns a silent mistake into a compile error.' },
+  { id: 'q5_find', tier: 5, kind: 'quiz', q: 'What does std::find return if the item is not there?', a: 'The end iterator', wrong: ['nullptr', '-1', 'It throws'], why: 'Algorithms report "not found" by returning last (often v.end()).' },
+  {
+    id: 'b5_erase_loop', tier: 5, kind: 'bug',
+    code: ['for (auto it = v.begin();', '     it != v.end(); ++it) {', '    if (*it == 0) v.erase(it);', '}'],
+    a: 'erase invalidates it', wrong: ['++it should be it++', 'v.end() is the last item', '*it should be it'],
+    why: 'After erase, it is invalid. Use it = v.erase(it); and only ++it when nothing was erased (or the erase/remove_if idiom).',
+  },
+  {
+    id: 'b5_virtual_dtor', tier: 5, kind: 'bug',
+    code: ['struct Animal { ~Animal() {} };', 'struct Squirrel : Animal {', '    std::vector<int> stash;', '};', 'Animal* a = new Squirrel;', 'delete a;'],
+    a: 'Animal needs a virtual dtor', wrong: ['Squirrel needs public:', 'new needs ( )', 'vector cannot be a member'],
+    why: 'Deleting a Squirrel through an Animal* with a non-virtual destructor is undefined behavior; stash may never be freed.',
+  },
+  {
+    id: 'b5_slicing', tier: 5, kind: 'bug',
+    q: 'say(Squirrel{}) prints "animal". Why?',
+    code: ['struct Animal {', '    virtual std::string name()', '    { return "animal"; }', '};', 'struct Squirrel : Animal {', '    std::string name() override', '    { return "squirrel"; }', '};', 'void say(Animal a) {', '    std::cout << a.name();', '}'],
+    a: 'say takes Animal by value', wrong: ['name is not virtual', 'override is misspelled', 'Squirrel needs a ctor'],
+    why: 'Passing by value copies just the Animal part (slicing). Take const Animal& a instead.',
+  },
+  {
+    id: 'b5_unique_copy', tier: 5, kind: 'bug',
+    code: ['auto a = std::make_unique<int>(5);', 'auto b = a;'],
+    a: "unique_ptr can't be copied", wrong: ['make_unique needs new', 'auto cannot hold pointers', '5 must be a string'],
+    why: 'Use auto b = std::move(a); to transfer ownership (a becomes null).',
+  },
+  {
+    id: 'b5_const_map', tier: 5, kind: 'bug',
+    code: ['int count(', '  const std::map<std::string,int>& m) {', '    return m["acorn"];', '}'],
+    a: "[] can't be used on a const map", wrong: ['Map keys cannot be strings', 'It should return a string', '"acorn" needs single quotes'],
+    why: 'operator[] may insert, so it is not const. Use m.at("acorn") or find().',
+  },
+  {
+    id: 'b5_pushback_loop', tier: 5, kind: 'bug',
+    code: ['for (int n : nuts) {', '    if (n > 5) nuts.push_back(n);', '}'],
+    a: 'push_back breaks the loop', wrong: ['n should be auto', '> should be >=', 'nuts must be a set'],
+    why: 'push_back may reallocate, invalidating the range-for\'s hidden iterators. Collect into a second vector.',
+  },
+  {
+    id: 'b5_override_nonvirtual', tier: 5, kind: 'bug',
+    code: ['struct Trap {', '    void spring() { }', '};', 'struct LiveTrap : Trap {', '    void spring() override { }', '};'],
+    a: "spring isn't virtual in Trap", wrong: ['LiveTrap needs public', 'override goes first', 'Traps cannot inherit'],
+    why: 'override needs a virtual function in the base. Mark Trap::spring virtual.',
+  },
+  {
+    id: 'b5_find_end', tier: 5, kind: 'bug',
+    code: ['auto it = std::find(v.begin(),', '                    v.end(), 42);', 'std::cout << *it;'],
+    a: 'it may be v.end()', wrong: ['find needs a size', '42 must be a string', 'auto cannot hold iterators'],
+    why: 'If 42 is not found, it is v.end(), and *v.end() is undefined behavior. Check it != v.end() first.',
+  },
+  {
+    id: 'b5_pure_new', tier: 5, kind: 'bug',
+    code: ['struct Shape {', '    virtual double area() = 0;', '};', 'Shape s;'],
+    a: 'Shape is abstract', wrong: ['area needs a body here', 'double cannot be virtual', 'Shape needs a ;'],
+    why: 'A class with a pure virtual function cannot be created directly. Make a derived class that defines area().',
+  },
+  {
+    id: 'b5_umap_order', tier: 5, kind: 'bug',
+    q: 'This should print names in A-Z order. What is the bug?',
+    code: ['std::unordered_map<std::string,int> m;', 'm["oak"] = 1; m["elm"] = 2;', 'for (auto& [k, v] : m)', '    std::cout << k;'],
+    a: 'unordered_map has no order', wrong: ['Structured bindings need C', 'm needs reserve()', 'k should be v'],
+    why: 'Iteration order of an unordered_map is unspecified. Use std::map for sorted keys.',
+  },
+  { id: 'o5_set', tier: 5, kind: 'output', code: ['std::set<int> s = {3, 1, 3, 2};', 'for (int x : s) std::cout << x;'], a: '123', wrong: ['3132', '312', '1233'], why: 'A set drops the duplicate 3 and keeps the rest sorted.' },
+  { id: 'o5_map_size', tier: 5, kind: 'output', code: ['std::map<std::string, int> m;', 'm["oak"]++;', 'm["oak"]++;', 'm["elm"];', 'std::cout << m.size();'], a: '2', wrong: ['1', '3', '0'], why: 'Two keys exist: "oak" (value 2) and "elm" (created by [] with value 0).' },
+  { id: 'o5_virtual', tier: 5, kind: 'output', top: ['struct A {', '    virtual void hi() { std::cout << "A"; }', '};', 'struct B : A {', '    void hi() override { std::cout << "B"; }', '};'], code: ['B b;', 'A& r = b;', 'r.hi();'], a: 'B', wrong: ['A', 'AB', 'BA'], why: 'hi is virtual, so the call goes to the real type, B.' },
+  { id: 'o5_nonvirtual', tier: 5, kind: 'output', top: ['struct A {', '    void hi() { std::cout << "A"; }', '};', 'struct B : A {', '    void hi() { std::cout << "B"; }', '};'], code: ['B b;', 'A& r = b;', 'r.hi();'], a: 'A', wrong: ['B', 'AB', 'BA'], why: 'hi is not virtual, so the static type A decides.' },
+  { id: 'o5_sort', tier: 5, kind: 'output', code: ['std::vector<int> v = {5, 2, 8};', 'std::sort(v.begin(), v.end());', 'std::cout << v[0] << v[2];'], a: '28', wrong: ['58', '52', '82'], why: 'Sorted it is {2, 5, 8}: first is 2, last is 8.' },
+  { id: 'o5_shared', tier: 5, kind: 'output', code: ['auto p = std::make_shared<int>(1);', 'auto q = p;', 'std::cout << p.use_count();'], a: '2', wrong: ['1', '0', '3'], why: 'p and q share one int, so there are two owners.' },
+  { id: 'o5_base_ctor', tier: 5, kind: 'output', top: ['struct A { A() { std::cout << "A"; } };', 'struct B : A { B() { std::cout << "B"; } };'], code: ['B b;'], a: 'AB', wrong: ['BA', 'B', 'A'], why: 'The base part is built first, then the derived constructor body runs.' },
+
+  // =================================================================== T6: modern C++ and the sharp edges
+  { id: 'q6_move', tier: 6, kind: 'quiz', q: 'What does std::move actually do?', a: 'Casts to an rvalue', wrong: ['Copies the object', 'Frees the memory', 'Swaps two objects'], why: 'std::move is just a cast. The move constructor or move assignment does the real work.' },
+  { id: 'q6_moved_from', tier: 6, kind: 'quiz', q: 'After  b = std::move(a);  (strings), what is a?', a: 'Valid but unspecified', wrong: ['Destroyed', 'Always "" by law', 'Undefined to touch'], why: 'You can still assign to it or destroy it, but don\'t rely on its value.' },
+  { id: 'q6_rule5', tier: 6, kind: 'quiz', q: 'Which is NOT one of the "Rule of Five" members?', a: 'Default constructor', wrong: ['Copy constructor', 'Move assignment', 'Destructor'], why: 'The five: destructor, copy constructor, copy assignment, move constructor, move assignment.' },
+  { id: 'q6_template', tier: 6, kind: 'quiz', q: 'What is a function template?', a: 'Code made per type at compile time', wrong: ['A function run at load time', 'A virtual function', 'A macro for loops'], why: 'template <typename T> lets the compiler stamp out a version for each type used.' },
+  { id: 'q6_constexpr', tier: 6, kind: 'quiz', q: 'What does constexpr on a function allow?', a: 'Evaluation at compile time', wrong: ['It runs on another thread', 'It can never be called', 'It must return void'], why: 'With constant arguments, a constexpr function can be computed by the compiler.' },
+  { id: 'q6_capture', tier: 6, kind: 'quiz', q: 'What does  [&]  capture in a lambda?', a: 'Everything used, by reference', wrong: ['Everything, by value', 'Nothing at all', 'Only this'], why: '[&] captures by reference; [=] by value; [] captures nothing.' },
+  { id: 'q6_ub', tier: 6, kind: 'quiz', q: 'What is undefined behavior?', a: 'No rules: anything can happen', wrong: ['A compile error', 'Always a crash', 'A warning only'], why: 'The standard places no requirements, and optimizers assume it never happens.' },
+  { id: 'q6_signed_overflow', tier: 6, kind: 'quiz', q: 'An int adds past its max value. What happens?', a: 'Undefined behavior', wrong: ['It wraps to negative', 'It throws overflow_error', 'It stays at the max'], why: 'Signed overflow is undefined. Unsigned types are the ones that wrap.' },
+  { id: 'q6_unsigned', tier: 6, kind: 'quiz', q: 'An unsigned int goes below 0. What happens?', a: 'Wraps to a huge value', wrong: ['Undefined behavior', 'It stays at 0', 'It throws'], why: 'Unsigned math is modulo 2^n, so 0 - 1 is the largest value.' },
+  { id: 'q6_optional', tier: 6, kind: 'quiz', q: 'What is std::optional<int> for?', a: 'A value that may be missing', wrong: ['An int you can skip passing', 'A faster int', 'A pointer to an int'], why: 'It holds an int or nothing (std::nullopt), with no heap allocation.' },
+  { id: 'q6_noexcept', tier: 6, kind: 'quiz', q: 'Why mark a move constructor noexcept?', a: 'So vector moves, not copies', wrong: ['It makes it inline', 'It stops all exceptions', 'The compiler requires it'], why: 'On regrowth, std::vector only moves elements if moving cannot throw.' },
+  { id: 'q6_explicit', tier: 6, kind: 'quiz', q: 'What does  explicit  on a constructor stop?', a: 'Implicit conversions', wrong: ['Copying', 'Inheritance', 'Being called at all'], why: 'explicit Nuts(int) stops an int quietly turning into Nuts.' },
+  { id: 'q6_lvalue', tier: 6, kind: 'quiz', q: 'What does  T&&  mean in  void f(std::string&& s) ?', a: 'An rvalue reference', wrong: ['A reference to a reference', 'A pointer to a pointer', 'A logical and'], why: '&& on a non-template type binds to temporaries (rvalues), which you may move from.' },
+  {
+    id: 'b6_lambda_dangle', tier: 6, kind: 'bug',
+    code: ['std::function<int()> counter() {', '    int n = 0;', '    return [&]() { return ++n; };', '}'],
+    a: 'The lambda refs a dead n', wrong: ['Lambdas cannot return', '++n should be n++', 'std::function needs new'],
+    why: 'n dies when counter returns. Capture by value with mutable: [n]() mutable { return ++n; }.',
+  },
+  {
+    id: 'b6_use_moved', tier: 6, kind: 'bug',
+    q: 'This expects to print 5. What is the bug?',
+    code: ['std::string a = "acorn";', 'std::string b = std::move(a);', 'std::cout << a.size();'],
+    a: 'a was moved from', wrong: ['b needs a size', 'move only works on ints', 'size() needs an index'],
+    why: 'After the move, a\'s contents went to b; a is valid but its value is unspecified (usually empty).',
+  },
+  {
+    id: 'b6_size_t_loop', tier: 6, kind: 'bug',
+    code: ['std::vector<int> v = {1, 2, 3};', 'for (size_t i = v.size() - 1;', '     i >= 0; i--) {', '    std::cout << v[i];', '}'],
+    a: 'i >= 0 is always true', wrong: ['size_t cannot hold 2', 'v[i] needs at()', 'i-- should be --i'],
+    why: 'size_t is unsigned, so after 0 it wraps to a huge number and the loop never ends.',
+  },
+  {
+    id: 'b6_string_view', tier: 6, kind: 'bug',
+    code: ['std::string_view name() {', '    std::string s = "Jim";', '    return s;', '}'],
+    a: 'The view outlives the string', wrong: ['string_view needs <map>', '"Jim" is too short', 'It should return char'],
+    why: 'string_view does not own its characters. s is destroyed on return, leaving the view dangling.',
+  },
+  {
+    id: 'b6_rule_of_three', tier: 6, kind: 'bug',
+    code: ['class Stash {', '    int* nuts;', 'public:', '    Stash() : nuts(new int[10]) {}', '    ~Stash() { delete[] nuts; }', '};', 'Stash a;', 'Stash b = a;'],
+    a: 'Both delete the same array', wrong: ['new int[10] needs ( )', 'delete[] should be delete', 'Stash needs virtual'],
+    why: 'The default copy copies the pointer, so a and b both delete[] it. Define copy operations or use std::vector.',
+  },
+  {
+    id: 'b6_overflow', tier: 6, kind: 'bug',
+    code: ['int big = 2147483647;', 'big = big + 1;', 'if (big < 0)', '    std::cout << "wrapped";'],
+    a: 'Signed overflow is UB', wrong: ['2147483647 is not an int', 'big + 1 needs a cast to char', '< should be <='],
+    why: 'int overflow is undefined, and the compiler may assume it never happens and drop the check.',
+  },
+  {
+    id: 'b6_ref_realloc', tier: 6, kind: 'bug',
+    code: ['std::vector<int> v = {1, 2, 3};', 'int& first = v[0];', 'v.push_back(4);', 'std::cout << first;'],
+    a: 'push_back can move v; first dangles', wrong: ['first must be const', 'v[0] is out of range', 'push_back needs two args'],
+    why: 'If push_back reallocates, every reference into v is invalidated.',
+  },
+  {
+    id: 'b6_init_order', tier: 6, kind: 'bug',
+    code: ['struct Box {', '    int area;', '    int side;', '    Box(int s)', '      : side(s), area(side * side) {}', '};'],
+    a: 'area is built before side', wrong: ['side(s) needs this->', 'int cannot be multiplied', 'Box needs a destructor'],
+    why: 'Members are initialized in declaration order, not list order, so area reads side before it is set.',
+  },
+  {
+    id: 'b6_auto_copy', tier: 6, kind: 'bug',
+    q: 'This should give every squirrel 1 more nut. What is the bug?',
+    code: ['std::map<std::string, int> stash;', 'for (auto [name, nuts] : stash) {', '    nuts++;', '}'],
+    a: 'auto [ ] copies; use auto&', wrong: ['map cannot be looped', 'nuts++ should be ++nuts', 'name must be const char*'],
+    why: 'auto [name, nuts] binds to a copy of each pair. Use auto& [name, nuts].',
+  },
+  {
+    id: 'b6_thread_race', tier: 6, kind: 'bug',
+    code: ['int nuts = 0;', 'std::thread t([&] { nuts++; });', 'nuts++;', 't.join();'],
+    a: 'Data race on nuts', wrong: ['join should be detach', 'Lambdas cannot run threads', 'nuts must be a double'],
+    why: 'Two threads change nuts with no lock. Use std::atomic<int> or a std::mutex.',
+  },
+  { id: 'o6_template', tier: 6, kind: 'output', top: ['template <typename T>', 'T twice(T x) { return x + x; }'], code: ['std::cout << twice(std::string("nut"));'], a: 'nutnut', wrong: ['nut', '2nut', 'An error'], why: 'T is std::string, and + joins strings.' },
+  { id: 'o6_capture_value', tier: 6, kind: 'output', code: ['int n = 1;', 'auto f = [n]() { return n; };', 'n = 5;', 'std::cout << f();'], a: '1', wrong: ['5', '6', '0'], why: '[n] copies n when the lambda is made, before n becomes 5.' },
+  { id: 'o6_capture_ref', tier: 6, kind: 'output', code: ['int n = 1;', 'auto f = [&n]() { return n; };', 'n = 5;', 'std::cout << f();'], a: '5', wrong: ['1', '6', '0'], why: '[&n] refers to n itself, so it sees the new value.' },
+  { id: 'o6_unsigned', tier: 6, kind: 'output', code: ['unsigned int u = 0;', 'u = u - 1;', 'std::cout << (u > 100);'], a: '1', wrong: ['0', '-1', 'true'], why: 'Unsigned 0 - 1 wraps to the largest value, which is greater than 100; the bool prints as 1.' },
+  { id: 'o6_optional', tier: 6, kind: 'output', code: ['std::optional<int> o;', 'std::cout << o.value_or(7);'], a: '7', wrong: ['0', 'nullopt', 'An exception'], why: 'o is empty, so value_or gives the fallback.' },
+  { id: 'o6_overload', tier: 6, kind: 'output', top: ['void f(int)    { std::cout << "int"; }', 'void f(double) { std::cout << "double"; }'], code: ['f(3.0f);'], a: 'double', wrong: ['int', 'float', 'Ambiguous: error'], why: 'float to double is a promotion, which beats the float to int conversion.' },
+  { id: 'o6_move_ctor', tier: 6, kind: 'output', top: ['struct S {', '    S() { std::cout << "c"; }', '    S(const S&) { std::cout << "C"; }', '    S(S&&) noexcept { std::cout << "M"; }', '};'], code: ['S a;', 'S b = std::move(a);'], a: 'cM', wrong: ['cC', 'cCM', 'c'], why: 'a is default-built (c), then std::move picks the move constructor (M).' },
+  { id: 'o6_static_local', tier: 6, kind: 'output', top: ['int next() {', '    static int n = 0;', '    return ++n;', '}'], code: ['next();', 'next();', 'std::cout << next();'], a: '3', wrong: ['1', '0', '2'], why: 'A static local keeps its value between calls: 1, 2, then 3.' },
+];
+
+export const JIM_KIND_TITLE: Record<JimKind, string> = {
+  quiz: 'C++ quiz',
+  bug: 'Find the bug',
+  output: 'What prints?',
+};

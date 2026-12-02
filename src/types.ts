@@ -106,7 +106,7 @@ export type ProblemData =
   | {
       kind: 'dad';
       topic: string;
-      category: 'radar' | 'software' | 'cpp' | 'cs';
+      category: 'radar' | 'software' | 'cpp' | 'cs' | 'bug';
       params: Record<string, number | string>;
       unit: string;
       decimals: number;
