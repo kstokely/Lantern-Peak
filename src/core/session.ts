@@ -18,6 +18,7 @@ import { heroUnlocked, unlockedHeroes } from './heroes';
 import { effectiveDadLevel, effectiveLevel, recordDadResult, recordResult } from '../math/adaptive';
 import { getProfile, MAX_PURSE, persist, save } from './save';
 import { BOND_FACE, BOND_TYPES, MARKET_TICK_MS, MAX_BONDS, MAX_SHARES, MarketEvent, MarketState, addBond, newMarket, realize, tickMarket } from './nutMarket';
+import { jimLevelForCamp } from '../math/jim';
 import { HAT_ITEMS, StoreItem, campLit, storeItem, storeItemsFor } from './store';
 
 /** Gems earned per thing (design.md "Gems are money"). */
@@ -143,9 +144,9 @@ class Session {
     return this.profile?.jimMode === true;
   }
 
-  /** Jim level inside a camp (zone offset added, no cap). */
+  /** Jim level inside a camp: the saved Jim level kept inside that camp's band (JIM_CAMP_BANDS). */
   jimLevelIn(zone: number): number {
-    return effectiveDadLevel(this.profile?.jim?.level ?? 1, zone);
+    return jimLevelForCamp(this.profile?.jim?.level ?? 1, zone);
   }
 
   /** The tool that lets the hero meet Flurries: the Chime Bell, or the Squirrel Trap in Jim mode. */
@@ -153,20 +154,27 @@ class Session {
     return this.jimMode ? 'squirrelTrap' : 'chimeBell';
   }
 
-  /** Records one Jim Lab problem (same ladder rules as Dad Lab). First try earns EARN.round. */
-  recordJimAnswer(firstTry: boolean): -1 | 0 | 1 {
+  /**
+   * Records one Jim Lab problem in a camp (same streak / miss rules as Dad Lab, but the level stays
+   * inside the camp's band, so it tracks the game level). First try earns EARN.round.
+   */
+  recordJimAnswer(firstTry: boolean, zone = 0): -1 | 0 | 1 {
     const p = this.profile;
     if (!p) return 0;
-    const { progress, change } = recordDadResult(p.jim ?? { level: 1, streak: 0, misses: 0 }, firstTry);
-    p.jim = progress;
+    const cur = p.jim ?? { level: 1, streak: 0, misses: 0 };
+    const start = jimLevelForCamp(cur.level, zone);
+    const res = recordDadResult({ ...cur, level: start }, firstTry);
+    const level = jimLevelForCamp(res.progress.level, zone);
+    const change: -1 | 0 | 1 = level > start ? 1 : level < start ? -1 : 0;
+    p.jim = { ...res.progress, level };
     p.stats.answered++;
     if (firstTry) {
       p.stats.firstTry++;
       p.purse = Math.min(MAX_PURSE, p.purse + EARN.round);
     }
-    // Jim is a day trader: the Nut-Market takes one random step on every level-up, and the end of a
-    // level is when the Federal Nut Reserve reports
-    if (change === 1) this.marketTick({ fed: true });
+    // Jim is a day trader: the Nut-Market takes one random step on every Jim Lab level-up. The
+    // Federal Nut Reserve only reports at the real end of a level (deliver: camp lit).
+    if (change === 1) this.marketTick();
     this.changed();
     return change;
   }

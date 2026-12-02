@@ -35,7 +35,7 @@ export class JimLabScene extends DadLabScene {
   }
 
   protected recordProblem(_p: Problem, firstTry: boolean): -1 | 0 | 1 {
-    return session.recordJimAnswer(firstTry);
+    return session.recordJimAnswer(firstTry, this.cfg.zone);
   }
 
   protected levelLabel(): string {
