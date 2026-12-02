@@ -153,18 +153,25 @@ Debug: `__LP.debug.dad(level?, topic?)` selects or creates a Dad profile at that
 - Hats are Jim's hot sauce collection (Chili Beanie, Hot Sauce Cap, Sauce Bottle Hat, Pepper Crown, Golden Sauce), same prices and unlocks.
 - Voice: Jim mode is a wildlife documentary. A very British narrator tells every line (`JIM_LINES`: Jim's moments, Marlow's shop lines and the camp intros), and the bubbles are italic captions. Flavor lines (`JIM_FLAVOR`: the Michigan DNR nuisance rule, beady eyes, the rustling in the attic, beating the morning traffic, hot sauce) play on entering an area now and then, and the DNR one after the first catch. Recordings are public/audio/jim_<id>.mp3; Jim mode never plays Juniper's normal recordings, and a missing file is silent.
 
-**Play:** every present, frost gem, Flurry riddle and odd job opens **Jim Lab** (Dad Lab's terminal bench, tagged C++ or CS). Questions are multiple choice: four terminal buttons A-D (click, or press A-D / 1-4), built from each problem's common-mistake distractors; a wrong pick goes dark and can't be picked again, and the third miss shows the worked solution as usual. Jim has a separate Jim level that climbs like the Dad level. About half the questions are C++ snippets ("what does this print?"), a quarter are new CS topics, and a quarter reuse Dad mode's general software topics (never radar).
+**Play:** every present, frost gem, Flurry riddle and odd job opens **Jim Lab** (Dad Lab's terminal bench). Questions are multiple choice: four terminal buttons A-D (click, or press A-D / 1-4); a wrong pick goes dark and can't be picked again, and the third miss shows the worked solution as usual. Jim has a separate Jim level that climbs like the Dad level.
 
-| Tier | C++ | CS |
-|---|---|---|
-| T1 | integer arithmetic, pre/post-increment, for loops | counting graph edges |
-| T2 | std::vector, references and pointers, while loops, sizeof | postfix with a stack |
-| T3 | recursion, std::string, stacks and queues, constructors and destructors | binary heaps, Big-O scaling |
-| T4 | std::map and std::set, virtual functions, <algorithm> | sorting work, binary search trees |
-| T5 | pointer arithmetic, copies vs references, overload resolution, bits | breadth-first search, dynamic programming |
-| T6 | templates and constexpr, lambdas and captures, smart pointers | 0/1 knapsack |
+The questions come from a hand-written bank (src/math/jimBank.ts, about 190 questions), not generators: no graphs and very little arithmetic. Three kinds, mixed at every tier:
+- **C++ quiz** (tag C++): general questions, no code to trace ("Which header gives you std::cout?", "What does RAII stand for?").
+- **Find the bug** (tag BUG): a short snippet with one bug, "what's the bug?".
+- **What prints?** (tag C++): a short snippet, pick the exact output. Fewer of these, especially at the start.
 
-Debug: `__LP.debug.jim(level?, topic?)`. tests/jim.test.ts compiles every generated C++ program with g++ and checks it prints the expected answer (skipped when g++ is missing).
+A level asks mostly from its own tier, sometimes from lower tiers, never higher, and Jim Lab's deck asks every question open to the level before repeating one (shared across visits in a session).
+
+| Tier (Jim level) | Topics |
+|---|---|
+| T1 (1-2) | statements and semicolons, comments, cout/cin, basic types, = vs ==, missing quotes and braces |
+| T2 (3-4) | loops, break/continue, if/switch, strings, arrays, off-by-one, infinite loops |
+| T3 (5-6) | functions, by value vs by reference, const&, std::vector, scope, recursion base cases |
+| T4 (7-8) | pointers and references, new/delete, leaks and dangling pointers, classes, constructors and destructors |
+| T5 (9-10) | std::map/set/unordered_map, iterators, virtual functions and destructors, slicing, smart pointers |
+| T6 (11+) | move semantics, templates, lambdas and captures, undefined behavior, unsigned wrap, rule of three/five |
+
+Debug: `__LP.debug.jim(level?, id?)` forces a question by its bank id. tests/jim.test.ts checks the bank (four distinct short choices, tiers, kinds) and compiles every "what prints?" snippet with g++ to check its answer (skipped when g++ is missing).
 
 ---
 

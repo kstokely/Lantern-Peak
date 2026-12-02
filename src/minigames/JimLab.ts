@@ -1,8 +1,9 @@
-// Jim Lab (hidden Jim mode): Dad Lab's terminal bench, asking computer-science and C++ questions
-// (src/math/jim.ts) on the separate Jim ladder, with squirrel-themed cheers.
+// Jim Lab (hidden Jim mode): Dad Lab's terminal bench, asking multiple-choice C++ quiz, find-the-bug
+// and what-prints questions from a hand-written bank (src/math/jim.ts) on the separate Jim ladder,
+// with squirrel-themed cheers.
 import { miniGameSceneKey, Problem } from '../types';
 import { DadLabScene } from './DadLab';
-import { JimDeck, generateJimProblem } from '../math/jim';
+import { generateJimProblem, jimDeck } from '../math/jim';
 import { debugRefs } from '../core/debug';
 import { session } from '../core/session';
 
@@ -19,15 +20,8 @@ const JIM_CHEERS = [
 
 export class JimLabScene extends DadLabScene {
   protected readonly title: string = 'Jim Lab';
-  private jimDeck = new JimDeck();
-
   constructor() {
     super(miniGameSceneKey('jimLab'));
-  }
-
-  init(data: Parameters<DadLabScene['init']>[0]) {
-    super.init(data);
-    this.jimDeck = new JimDeck();
   }
 
   protected makeProblem(): Problem {
@@ -37,7 +31,7 @@ export class JimLabScene extends DadLabScene {
       debugRefs.dadTopic = null;
       return generateJimProblem(level, this.rng, { topic });
     }
-    return this.jimDeck.next(level, this.rng);
+    return jimDeck.next(level, this.rng);
   }
 
   protected recordProblem(_p: Problem, firstTry: boolean): -1 | 0 | 1 {

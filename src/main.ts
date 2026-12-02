@@ -123,7 +123,7 @@ const debug = {
   },
   /**
    * Hidden Jim mode: selects (or creates) a Jim-mode profile, sets its Jim level and enters camp 1's Trail.
-   * The optional topic id forces the next Jim Lab question ('cpp_*', 'cs_*' or a reused 's_*').
+   * The optional topic id forces the next Jim Lab question (a question id from src/math/jimBank.ts).
    */
   jim: (level?: number, topic?: string) => {
     debugRefs.dadTopic = topic ?? null;

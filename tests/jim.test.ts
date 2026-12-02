@@ -1,15 +1,14 @@
-// Hidden Jim mode: every C++ question (and every CS question that carries a program) is compiled with
-// g++ and run; what the program prints must equal the generated answer. Skipped when g++ is missing.
+// Hidden Jim mode: the hand-written multiple-choice bank, plus Jim's profile, store and Nut-Market.
+// Every "what does it print?" question is compiled with g++ and run (skipped when g++ is missing).
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Problem } from '../src/types';
-import { JIM_REUSED_DAD_TOPICS, JIM_TOPICS, JimDeck, cdiv, cmod, generateJimProblem } from '../src/math/jim';
+import { JIM_BANK, JimDeck, generateJimProblem, jimPool, jimProgram } from '../src/math/jim';
 import { makeRng } from '../src/math/rng';
 import { isCorrectAnswer } from '../src/math/format';
-import { hintLeaks } from '../src/math/dad';
 import { createProfile, parseSave, save } from '../src/core/save';
 import { oddJobGame, session } from '../src/core/session';
 import { HAT_ITEMS, JIM_HAT_ITEMS, JIM_STORE_ITEMS, STORE_ITEMS, hatItemsFor, storeItemsFor } from '../src/core/store';
@@ -33,21 +32,6 @@ const data = (p: Problem) => {
   return p.data;
 };
 
-/** Collect generated programs for each topic over a spread of levels and seeds. */
-function samples(perTopic: number): { id: string; level: number; seed: number; src: string; answer: number }[] {
-  const out: { id: string; level: number; seed: number; src: string; answer: number }[] = [];
-  for (const t of JIM_TOPICS()) {
-    for (let k = 0; k < perTopic; k++) {
-      const level = 1 + ((k * 7) % 30);
-      const seed = 1000 + k * 31 + t.id.length;
-      const p = generateJimProblem(level, makeRng(seed), { topic: t.id });
-      const src = data(p).params.src;
-      if (typeof src === 'string') out.push({ id: t.id, level, seed, src, answer: Number(p.answer) });
-    }
-  }
-  return out;
-}
-
 /** Wrap each program in its own namespace and run them all from one translation unit. */
 function runAll(progs: { src: string }[]): string[] {
   const parts = progs.map((p, i) => {
@@ -63,76 +47,79 @@ function runAll(progs: { src: string }[]): string[] {
   return out.split('\n@@\n').slice(0, progs.length).map((s: string) => s.trim());
 }
 
-describe('Jim mode generator', () => {
-  it('has C++ and CS topics at every tier 1..6', () => {
-    const t = JIM_TOPICS();
+describe('Jim mode question bank', () => {
+  it('is big, has unique ids, and covers quiz, bug and output questions at every tier', () => {
+    expect(JIM_BANK.length).toBeGreaterThanOrEqual(150);
+    expect(new Set(JIM_BANK.map((q) => q.id)).size).toBe(JIM_BANK.length);
     for (let tier = 1; tier <= 6; tier++) {
-      expect(t.some((x) => x.tier === tier && x.category === 'cpp'), `cpp T${tier}`).toBe(true);
+      const t = JIM_BANK.filter((q) => q.tier === tier);
+      expect(t.length, `T${tier}`).toBeGreaterThanOrEqual(20);
+      for (const kind of ['quiz', 'bug', 'output'] as const) expect(t.some((q) => q.kind === kind), `T${tier} ${kind}`).toBe(true);
     }
-    expect(t.filter((x) => x.category === 'cs').length).toBeGreaterThanOrEqual(8);
-    expect(new Set(t.map((x) => x.id)).size).toBe(t.length);
+    // the start is mostly plain quiz and find-the-bug, not tracing code
+    const t1 = JIM_BANK.filter((q) => q.tier === 1);
+    expect(t1.filter((q) => q.kind === 'output').length / t1.length).toBeLessThan(0.25);
   });
 
-  it('every question is CS or C++ only (never radar), answerable and hint-safe', () => {
+  it('every question has four distinct choices that fit the buttons, and a fair hint', () => {
+    for (const q of JIM_BANK) {
+      const opts = [q.a, ...q.wrong];
+      expect(new Set(opts).size, q.id).toBe(4);
+      for (const o of opts) expect(o.length, `${q.id}: ${o}`).toBeLessThanOrEqual(40);
+      expect(q.why.length, q.id).toBeGreaterThan(10);
+      if (q.hint && q.a.length > 2) expect(q.hint.includes(q.a), q.id).toBe(false);
+      if (q.kind !== 'quiz') expect(q.code?.length, q.id).toBeGreaterThan(0);
+      if (q.kind === 'quiz') expect(q.q, q.id).toBeTruthy();
+      for (const l of [...(q.top ?? []), ...(q.code ?? [])]) expect(l.length, `${q.id}: ${l}`).toBeLessThanOrEqual(56);
+    }
+  });
+
+  it('builds multiple-choice problems: answer among the shuffled choices, tagged C++ or BUG', () => {
     for (let level = 1; level <= 30; level++) {
-      for (let seed = 0; seed < 300; seed++) {
+      for (let seed = 0; seed < 60; seed++) {
         const p = generateJimProblem(level, makeRng(seed * 977 + level));
         const d = data(p);
-        expect(['cpp', 'cs']).toContain(d.category);
-        expect(d.topic.startsWith('r_')).toBe(false);
-        if (!d.topic.startsWith('s_')) expect(Number.isInteger(p.answer as number), `${d.topic} ${p.answer}`).toBe(true);
-        expect(isCorrectAnswer(p, p.answer)).toBe(true);
+        expect(['cpp', 'bug']).toContain(d.category);
+        expect(p.choices).toHaveLength(4);
         expect(p.choices).toContain(p.answer);
-        expect(new Set(p.choices).size).toBe(p.choices.length);
-        expect(hintLeaks(p.hint, p.answer as number), `${d.topic}: ${p.hint}`).toBe(false);
-        if (d.visual?.kind === 'code') for (const l of d.visual.lines ?? []) expect(l.length, `${d.topic}: ${l}`).toBeLessThanOrEqual(56);
+        expect(isCorrectAnswer(p, p.answer)).toBe(true);
+        for (const c of p.choices) if (c !== p.answer) expect(isCorrectAnswer(p, c)).toBe(false);
+        expect(p.explain).toContain(String(p.answer));
       }
     }
   });
 
-  it('about half of the questions are C++ snippets', () => {
-    let cppN = 0;
-    const N = 2000;
-    const rng = makeRng(42);
-    for (let i = 0; i < N; i++) if (data(generateJimProblem(8, rng)).category === 'cpp') cppN++;
-    expect(cppN / N).toBeGreaterThan(0.4);
-    expect(cppN / N).toBeLessThan(0.6);
-  });
-
-  it('reuses only general software topics from Dad mode', () => {
-    for (const id of JIM_REUSED_DAD_TOPICS) {
-      expect(id.startsWith('s_')).toBe(true);
-      const p = generateJimProblem(6, makeRng(3), { topic: id });
-      expect(data(p).topic).toBe(id);
-      expect(data(p).category).toBe('cs');
+  it('early levels only ask tier 1; a level never asks above its tier', () => {
+    expect(jimPool(1).every((q) => q.tier === 1)).toBe(true);
+    expect(jimPool(2).every((q) => q.tier === 1)).toBe(true);
+    for (let level = 1; level <= 14; level++) {
+      const T = level <= 10 ? Math.max(1, Math.ceil(level / 2)) : 6;
+      const rng = makeRng(level);
+      for (let i = 0; i < 200; i++) expect(Number(data(generateJimProblem(level, rng)).tier)).toBeLessThanOrEqual(T);
     }
   });
 
-  it('JimDeck never repeats a topic back-to-back', () => {
+  it('a question id can be forced (debug)', () => {
+    const p = generateJimProblem(1, makeRng(3), { topic: 'b6_init_order' });
+    expect(data(p).topic).toBe('b6_init_order');
+  });
+
+  it('JimDeck asks every question open to the level before repeating one', () => {
     const deck = new JimDeck();
     const rng = makeRng(5);
-    let last = '';
-    for (let i = 0; i < 400; i++) {
-      const t = data(deck.next(1 + (i % 20), rng)).topic;
-      expect(t).not.toBe(last);
-      last = t;
-    }
+    const n = jimPool(1).length;
+    const seen = new Set<string>();
+    for (let i = 0; i < n; i++) seen.add(data(deck.next(1, rng)).topic);
+    expect(seen.size).toBe(n);
+    // then it starts over without getting stuck
+    for (let i = 0; i < 3 * n; i++) deck.next(1 + (i % 12), rng);
   });
 
-  it('C++ integer division helpers truncate toward zero', () => {
-    expect(cdiv(-7, 2)).toBe(-3);
-    expect(cmod(-7, 2)).toBe(-1);
-    expect(cdiv(7, -2)).toBe(-3);
-    expect(cmod(7, 3)).toBe(1);
-  });
-
-  it.skipIf(!hasGpp)('every generated program prints exactly the expected answer (compiled with g++)', () => {
-    const progs = samples(12);
-    expect(progs.length).toBeGreaterThan(150);
-    const outs = runAll(progs);
-    progs.forEach((p, i) => {
-      expect(outs[i], `${p.id} L${p.level} seed ${p.seed}\n${p.src}`).toBe(String(p.answer));
-    });
+  it.skipIf(!hasGpp)('every "what does it print?" question prints exactly its answer (compiled with g++)', () => {
+    const outs = JIM_BANK.filter((q) => q.kind === 'output');
+    expect(outs.length).toBeGreaterThanOrEqual(30);
+    const res = runAll(outs.map((q) => ({ src: jimProgram(q) })));
+    outs.forEach((q, i) => expect(res[i], `${q.id}\n${jimProgram(q)}`).toBe(q.a));
   }, 120_000);
 });
 
