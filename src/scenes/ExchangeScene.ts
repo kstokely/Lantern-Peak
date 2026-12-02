@@ -589,7 +589,7 @@ export class ExchangeScene extends Phaser.Scene {
     if (last) {
       this.wrap(270, 352, fedHeadline(last) + '.', 22, 370);
       this.wrap(270, 420, `"${fedQuote(last)}" ${FED_CHAIR}`, 20, 370, SUB);
-    } else this.wrap(270, 352, `${FED_CHAIR} reports at the end of every level: when Jim levels up in Jim Lab, and when he lights a camp. She sets the Nut Rate and the market's mood.`, 21, 370, SUB);
+    } else this.wrap(270, 352, `${FED_CHAIR} reports at the end of every level, when Jim lights a camp. She sets the Nut Rate and the market's mood.`, 21, 370, SUB);
 
     // recent reports
     this.panel(680, 140, 560, 420, 'Recent reports');

@@ -6,7 +6,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Problem } from '../src/types';
-import { JIM_BANK, JimDeck, generateJimProblem, jimPool, jimProgram } from '../src/math/jim';
+import { JIM_BANK, JIM_CAMP_BANDS, JimDeck, generateJimProblem, jimPool, jimProgram } from '../src/math/jim';
+import { NUM_ZONES } from '../src/types';
 import { makeRng } from '../src/math/rng';
 import { isCorrectAnswer } from '../src/math/format';
 import { createProfile, parseSave, save } from '../src/core/save';
@@ -153,7 +154,8 @@ describe('Jim mode profile, session and store', () => {
     expect(session.flurryTool).toBe('squirrelTrap');
     for (let i = 0; i < 3; i++) session.recordJimAnswer(true);
     expect(session.p.jim?.level).toBe(2);
-    expect(session.jimLevelIn(4)).toBe(4);
+    expect(session.jimLevelIn(0)).toBe(2);
+    expect(session.jimLevelIn(4)).toBe(9);
     expect(session.stock().some((e) => e.item.id === 'squirrelTrap')).toBe(true);
     expect(session.stock().some((e) => e.item.id === 'chimeBell')).toBe(false);
     session.p.purse = 100;
@@ -286,6 +288,30 @@ describe('Jim mode trading post and Nut-Market', () => {
     expect(session.purse).toBe(before + m.prices[0]);
     expect(m.shares[0]).toBe(1);
     expect(m.cost[0]).toBe(price);
+    save.profiles = [];
+  });
+
+  it('Jim levels follow the camps: each camp keeps the ladder inside its own band', () => {
+    save.profiles = [];
+    const jim = createProfile('Jim', 4, 1, { jimMode: true })!;
+    session.select(jim.id);
+    // a long first-try streak in camp 1 tops out at Lv 2 (no more level-ups, no runaway)
+    let ups = 0;
+    for (let i = 0; i < 30; i++) if (session.recordJimAnswer(true, 0) === 1) ups++;
+    expect(ups).toBe(1);
+    expect(session.jimLevelIn(0)).toBe(2);
+    // moving on to camp 2 starts at its band floor, and climbs to its top
+    expect(session.jimLevelIn(1)).toBe(3);
+    for (let i = 0; i < 9; i++) session.recordJimAnswer(true, 1);
+    expect(session.jimLevelIn(1)).toBe(4);
+    // two missed problems drop a level, never below the camp's floor
+    for (let i = 0; i < 8; i++) session.recordJimAnswer(false, 1);
+    expect(session.jimLevelIn(1)).toBe(3);
+    // an old save far up the ladder is pulled back into the camp's band
+    session.p.jim = { level: 40, streak: 0, misses: 0 };
+    expect(session.jimLevelIn(0)).toBe(2);
+    expect(session.jimLevelIn(4)).toBe(12);
+    expect(JIM_CAMP_BANDS.length).toBe(NUM_ZONES);
     save.profiles = [];
   });
 
@@ -433,13 +459,16 @@ describe('Jim mode trading post and Nut-Market', () => {
     expect(bond.yld).toBe(m.rate);
     const evs: (string | null)[] = [];
     const unsub = session.onMarketTick((_mk, ev) => evs.push(ev.fed ? 'fed' : null));
-    // a Jim Lab level-up is the end of a level: one market move with a Fed report
+    // a Jim Lab level-up is a market move but not a Fed report
     for (let i = 0; i < 3; i++) session.recordJimAnswer(true);
-    expect(evs).toEqual(['fed']);
-    expect(m.fed.length).toBe(1);
-    // lighting a camp is too
+    expect(evs).toEqual([null]);
+    expect(m.fed.length).toBe(0);
+    // lighting a camp is the end of a level: the Fed reports (once per camp)
     session.deliver(0);
-    expect(evs).toEqual(['fed', 'fed']);
+    expect(evs).toEqual([null, 'fed']);
+    expect(m.fed.length).toBe(1);
+    session.deliver(0);
+    expect(evs).toEqual([null, 'fed']);
     const purse = session.purse;
     for (let d = m.day; d < bond.matures; d++) session.marketTick();
     expect(m.bonds.length).toBe(0);

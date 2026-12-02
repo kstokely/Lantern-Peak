@@ -3,7 +3,9 @@
 // No graphs and no number crunching. Pure: all randomness comes from the Rng passed in.
 // Ladder: tier T1 = Jim levels 1-2, T2 = 3-4, ... T6 = 11+ (same tiers as Dad mode). A level asks
 // mostly from its own tier, sometimes from the tiers below, never from above, so the first visits
-// stay on plain syntax and vocabulary.
+// stay on plain syntax and vocabulary. The Jim level is tied to the camp (game level) being played:
+// each camp has its own band of two Jim levels (JIM_CAMP_BANDS), and the ladder only moves inside it,
+// so Jim can't race ahead of the camps he has actually cleared.
 
 import type { Problem, ProblemData, Rng } from '../types';
 import { shuffle, weighted } from './rng';
@@ -15,6 +17,27 @@ export type { JimQ, JimKind } from './jimBank';
 
 /** Ladder tier of a level (same as Dad mode). */
 export const jimTier = dadTier;
+
+/** Jim levels each camp allows, [lowest, highest]: camp 1 = Lv 1-2 (tier 1) ... camp 5 = Lv 9-12 (tiers 5-6). */
+export const JIM_CAMP_BANDS: readonly (readonly [number, number])[] = [
+  [1, 2],
+  [3, 4],
+  [5, 6],
+  [7, 8],
+  [9, 12],
+];
+
+/** The Jim level band of a camp (zone index 0..4; out-of-range zones use the nearest camp). */
+export function jimBand(zone: number): readonly [number, number] {
+  const z = Math.max(0, Math.min(JIM_CAMP_BANDS.length - 1, Math.floor(zone) || 0));
+  return JIM_CAMP_BANDS[z];
+}
+
+/** A saved Jim level moved into a camp's band. */
+export function jimLevelForCamp(level: number, zone: number): number {
+  const [lo, hi] = jimBand(zone);
+  return Math.max(lo, Math.min(hi, Math.floor(level) || 1));
+}
 
 const ASK: Record<JimQ['kind'], string> = {
   quiz: 'Pick the right answer.',
